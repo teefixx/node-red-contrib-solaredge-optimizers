@@ -45,10 +45,10 @@ test("rolling UTC windows, backfill, and node status", async (t) => {
   Node.call(node, { siteId: "1", selectedItemTypes: ["OPTIMIZER"] });
   await input({}, () => {}, () => {});
   assert.equal(status.fill, "green");
-  assert.match(status.text, /Letzte Abfrage: .*\d\d:\d\d:\d\d/);
+  assert.match(status.text, /Success .*\d\d:\d\d:\d\d/);
   assert.equal(calls.pop()[0], "2026-12-26T23:15:00.000Z");
   t.mock.method(proto, "login", async () => { throw Error("offline"); });
   await input({}, () => {}, () => {});
   assert.equal(status.fill, "red");
-  assert.match(status.text, /Fehler bei Abfrage: .*\d\d:\d\d:\d\d/);
+  assert.match(status.text, /Error .*\d\d:\d\d:\d\d/);
 });

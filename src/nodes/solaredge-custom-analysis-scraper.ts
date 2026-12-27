@@ -123,12 +123,12 @@ module.exports = function (RED: NodeAPI) {
             msg.payload = measurements;
           }
 
-          node.status({ fill: "green", shape: "dot", text: "Letzte Abfrage: " + lastQuery() });
+          node.status({ fill: "green", shape: "dot", text: "Success " + lastQuery() });
         } catch (error) {
           const errorMessage =
             error instanceof Error ? error.message : "Unknown error occurred";
           node.warn(`Error while fetching optimizer data: ${errorMessage}`);
-          node.status({ fill: "red", shape: "ring", text: "Fehler bei Abfrage: " + lastQuery() });
+          node.status({ fill: "red", shape: "ring", text: "Error " + lastQuery() });
           msg.payload = { error: errorMessage };
         }
 
