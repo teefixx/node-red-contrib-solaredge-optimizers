@@ -73,7 +73,7 @@
   },
   {
     "id": "caBackfillNode1",
-    "type": "solaredge-custom-analysis-scraper",
+    "type": "solaredge-custom-analysis-scraper-tfx",
     "z": "8e2d41a7c3f05b96",
     "siteId": "12345",
     "timeZoneSettings": "UTC",

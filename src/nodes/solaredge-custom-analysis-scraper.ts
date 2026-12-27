@@ -151,7 +151,7 @@ module.exports = function (RED: NodeAPI) {
   }
 
   RED.nodes.registerType(
-    "solaredge-custom-analysis-scraper",
+    "solaredge-custom-analysis-scraper-tfx",
     SolarEdgeCustomAnalysisScraperNode,
     {
       credentials: {

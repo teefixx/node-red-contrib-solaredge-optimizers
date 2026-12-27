@@ -63,9 +63,9 @@ The node therefore requests one day at a time, so past days always have the same
 
 **History** (as of October 2026): SolarEdge keeps optimizer data for roughly the last 4 months (string data somewhat longer) and the other types for the last 2 years. Older data is rejected with an error such as `DATASET_TOO_LARGE`.
 
-Resolution and history are set by SolarEdge and may change. Overlapping data in InfluxDB is overwritten, not duplicated (see the notes below under _solaredge-custom-analysis-scraper_).
+Resolution and history are set by SolarEdge and may change. Overlapping data in InfluxDB is overwritten, not duplicated (see the notes below under _solaredge-custom-analysis-scraper-tfx_).
 
-### solaredge-custom-analysis-scraper Node
+### solaredge-custom-analysis-scraper-tfx Node
 
 This node collects data from the same API as SolarEdge's "Custom Analysis" page (`/services/cni/ui-api/.../generate-chart`). Unlike `solaredge-diagram-data-scraper`, it supports a **configurable measurement interval** - the diagram-page API always returns a fixed resolution per data type (5 or 15 minutes for a single day).
 

@@ -20,7 +20,7 @@
 </style>
 <script src="./resources/node-red-contrib-solaredge-optimizers/custom-analysis-parameters.js"></script>
 <script type="text/javascript">
-  RED.nodes.registerType("solaredge-custom-analysis-scraper", {
+  RED.nodes.registerType("solaredge-custom-analysis-scraper-tfx", {
     category: "function",
     color: "#a6bbcf",
     defaults: {
@@ -59,7 +59,7 @@
     outputs: 1,
     icon: "font-awesome/fa-sun-o",
     label: function () {
-      return this.name || "solaredge-custom-analysis-scraper";
+      return this.name || "solaredge-custom-analysis-scraper-tfx";
     },
     oneditprepare: function () {
       const period = $("#node-input-queryHours");
@@ -363,7 +363,7 @@
   });
 </script>
 
-<script type="text/html" data-template-name="solaredge-custom-analysis-scraper">
+<script type="text/html" data-template-name="solaredge-custom-analysis-scraper-tfx">
   <div class="se-form-row">
     <label for="node-input-username"><i class="fa fa-tag"></i> Username</label>
     <input type="text" id="node-input-username" />
@@ -507,7 +507,7 @@
   </div>
 </script>
 
-<script type="text/html" data-help-name="solaredge-custom-analysis-scraper">
+<script type="text/html" data-help-name="solaredge-custom-analysis-scraper-tfx">
   <p>
     Scrapes measurement data from SolarEdge's "Custom Analysis" API
     (/services/cni/ui-api/.../generate-chart) - the same API behind the
