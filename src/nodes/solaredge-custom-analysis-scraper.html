@@ -201,7 +201,7 @@
               "white-space": "normal", "min-width": 0, margin: 0,
             });
             $row.find("input").css("flex-shrink", 0);
-            $("<input>", {
+            $("<input>").attr({
               type: "text", class: "se-parameter-alias",
               "data-device": deviceType, "data-parameter": item,
               "aria-label": deviceType + " " + item + " – alternativer Parametername",
@@ -229,7 +229,7 @@
         tabs.empty();
         $("#tfx-param-heading").add(tabs).add(panels).toggle(selected.length > 0);
         selected.forEach(function (type) {
-          $("<button>", {
+          $("<button>").attr({
             type: "button", class: "red-ui-button",
             "data-type": type, "aria-controls": "tfx-param-tab-" + type.toLowerCase(),
           }).text(type).on("click", function () { showParameters(type); }).appendTo(tabs);

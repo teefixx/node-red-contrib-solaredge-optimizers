@@ -1,9 +1,10 @@
-// Run after build with jsdom@26 and jquery@3 available on NODE_PATH.
+// Run after build with jsdom@26 and jquery@3 and jquery-ui-dist@1.13.3 available on NODE_PATH.
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
 const html = fs.readFileSync("dist/nodes/solaredge-custom-analysis-scraper.html", "utf8");
 const { window } = new (require("jsdom").JSDOM)(html, { runScripts: "outside-only" });
 const $ = window.$ = require("jquery")(window);
+window.eval(fs.readFileSync(require.resolve("jquery-ui-dist/jquery-ui.js"),"utf8"));
 let definition;
 window.RED = { nodes: { registerType: (_, d) => { definition = d; } } };
 window.eval(fs.readFileSync("resources/custom-analysis-parameters.js", "utf8"));
@@ -43,3 +44,17 @@ open();
 verify("OPTIMIZER", 10);
 assert.equal(alias().val(), "PanelW");
 console.log("Editor visibility and alias persistence OK");
+const defs = window.SOLAREDGE_TFX_CUSTOM_ANALYSIS_ENUMS;
+for (const type of defs.ITEM_TYPES) {
+  if (type !== "OPTIMIZER") toggle(type);
+}
+for (const type of defs.ITEM_TYPES) {
+  select(type);
+  const panel = $("#tfx-param-tab-" + type.toLowerCase());
+  assert.notEqual(panel.css("display"), "none");
+  const names = panel.find("input[data-id]").map(function () { return this.dataset.id; }).get();
+  assert.deepEqual(names, Array.from(defs[type + "_PARAMETERS"]));
+  assert.equal(panel.find(".se-parameter-alias[autocomplete=off]").length,
+    ["INVERTER", "STRING", "OPTIMIZER"].includes(type) ? names.length : 0);
+  console.log(type, names.length);
+}
