@@ -56,7 +56,11 @@ export class SolarEdgeCustomAnalysisScraperService {
   private password: string;
   private api: AxiosInstance;
 
-  constructor(siteid: string, username: string, password: string, private readonly strictDeviceId = false) {
+  constructor(
+    siteid: string, username: string, password: string,
+    private readonly strictDeviceId = false,
+    private readonly parameterAliases: Record<string, Record<string, string>> = {},
+  ) {
     this.siteId = siteid;
     this.username = username;
     this.password = password;
@@ -352,6 +356,22 @@ export class SolarEdgeCustomAnalysisScraperService {
     return merged;
   }
 
+  private outputName(itemType: ItemType, metric: string, legacy: boolean): string {
+    if (["INVERTER", "STRING", "OPTIMIZER"].includes(itemType)) {
+      const alias = this.parameterAliases[itemType]?.[metric]?.trim();
+      if (alias) {
+        if (/[\r\n]/.test(alias) ||
+            ["time", "type", "description", "serialNumber", "__proto__"].includes(alias)) {
+          throw new Error(itemType + ": invalid parameter name " + alias);
+        }
+        return alias;
+      }
+    }
+    return (legacy && SolarEdgeCustomAnalysisScraperService.LEGACY_PARAMETER_NAME_BY_METRIC[
+      itemType
+    ]?.[metric]) || metric;
+  }
+
   private async getMeasurementsForRange(
     requestedMeasurements: MeasurementRequestData,
     granularity: MeasurementGranularity,
@@ -376,7 +396,13 @@ export class SolarEdgeCustomAnalysisScraperService {
       const spec = SolarEdgeCustomAnalysisScraperService.METRIC_SPEC[itemType];
       if (!spec) continue; // no known generate-chart mapping for this type
 
+      const names = new Map<string, string>();
       for (const parameter of request.measurementTypes) {
+        const name = this.outputName(itemType, parameter, useLegacyParameterNames);
+        if (names.has(name) && names.get(name) !== parameter) {
+          throw new Error(itemType + ": duplicate output name " + name);
+        }
+        names.set(name, parameter);
         const category =
           SolarEdgeCustomAnalysisScraperService.CATEGORY_OVERRIDES[itemType]?.[
             parameter
@@ -496,11 +522,6 @@ export class SolarEdgeCustomAnalysisScraperService {
 
         datasetMeta.metrics.forEach((metric, metricIndex) => {
           const columnIndex = metricIndex + 1; // column 0 is the timestamp
-          const legacyName = useLegacyParameterNames
-            ? SolarEdgeCustomAnalysisScraperService.LEGACY_PARAMETER_NAME_BY_METRIC[
-                group.itemType
-              ]?.[metric.uri]
-            : undefined;
           measurements.push({
             device: {
               itemType: request.device.itemType,
@@ -509,7 +530,7 @@ export class SolarEdgeCustomAnalysisScraperService {
               connectedToInverter: request.device.connectedToInverter,
               uuid: request.device.uuid,
             },
-            measurementType: legacyName ?? metric.uri,
+            measurementType: this.outputName(group.itemType, metric.uri, useLegacyParameterNames),
             unitType: metric.units || "",
             deviceName: request.deviceName,
             timeUnitType: "",

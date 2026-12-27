@@ -47,6 +47,7 @@ export interface SolarEdgeCustomAnalysisScraperConfig extends NodeDef {
   timeZoneSettings: "Local" | "UTC";
   collectLifetimeEnergy: boolean;
   queryHours?: string;
+  parameterAliases?: Record<string, Record<string, string>>;
   measurementGranularity?: MeasurementGranularity;
   useLegacyParameterNames?: boolean;
   formatForInfluxDb: boolean;

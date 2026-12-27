@@ -43,6 +43,7 @@
         },
       },
       selectedItemTypes: { value: [] },
+      parameterAliases: { value: {} },
       selectedSiteParameters: { value: [] },
       selectedInverterParameters: { value: [] },
       selectedStringParameters: { value: [] },
@@ -156,10 +157,16 @@
 
         $container.append($toggleRow);
 
-        // Create checkbox grid
+        const deviceType = enumKey.replace(/_PARAMETERS$/, "");
+        const editable = ["INVERTER", "STRING", "OPTIMIZER"].includes(deviceType);
+        const aliases = self.parameterAliases?.[deviceType] || {};
+        if (editable) {
+          $("<span>").text("Alternativer Parametername (optional)")
+            .css({float: "right", "font-size": "12px"}).appendTo($toggleRow);
+        }
         const $checkboxGrid = $("<div></div>").css({
           display: "grid",
-          "grid-template-columns": "1fr 1fr",
+          "grid-template-columns": editable ? "minmax(0, 1fr)" : "1fr 1fr",
           gap: "5px",
         });
 
@@ -177,6 +184,24 @@
           $row
             .find("input[type=checkbox]")
             .prop("checked", selectedItems.includes(item));
+          if (editable) {
+            $row.css({
+              display: "grid", "grid-template-columns": "minmax(0, 3fr) minmax(0, 2fr)",
+              gap: "12px", "align-items": "center",
+            });
+            $row.find("label").css({
+              display: "flex", "align-items": "center", "overflow-wrap": "anywhere",
+              "white-space": "normal", "min-width": 0, margin: 0,
+            });
+            $row.find("input").css("flex-shrink", 0);
+            $("<input>", {
+              type: "text", class: "se-parameter-alias",
+              "data-device": deviceType, "data-parameter": item,
+              "aria-label": deviceType + " " + item + " – alternativer Parametername",
+              placeholder: item, autocomplete: "off", spellcheck: false,
+            }).val(aliases[item] || "").css({width: "100%", "min-width": 0})
+              .appendTo($row);
+          }
           $checkboxGrid.append($row);
         });
 
@@ -294,6 +319,16 @@
       updateVisibleTabs();
     },
     oneditsave: function () {
+      const aliases = {};
+      $("#param-tabs-content .se-parameter-alias").each(function () {
+        const name = this.value.trim();
+        if (!name) return;
+        const type = this.dataset.device;
+        if (!aliases[type]) aliases[type] = {};
+        aliases[type][this.dataset.parameter] = name;
+      });
+      this.parameterAliases = aliases;
+
       // Reusable function to save selected checkboxes
       function saveSelectedCheckboxes(containerSelector) {
         return $(containerSelector + " input[type=checkbox]:checked")
@@ -493,7 +528,7 @@
     setting. Only parameters with a verified old-name equivalent are
     affected - everything else keeps its current name either way.
   </p>
-  <p>When Format for InfluxDB3 is enabled, msg.payload is a newline-separated Line Protocol string instead of the previous batch array. Each device and measurement time produces one line with a UTC Unix timestamp in nanoseconds. Use nanosecond precision and bypass any existing array converter. All selected INVERTER, STRING and OPTIMIZER metrics retain their original names, including output_power. This mode uses native metric names regardless of Legacy Parameter Names. Tags are description and optional serialNumber (device ID only, never for STRING). The type is a string field. Optimizer 1.0.1 becomes Panel 1.0.01. msg.source is Optimizers and msg.debug contains input, output and sample. No valid values means no message. With the option off, the raw measurements are unchanged.</p>
+  <p>When Format for InfluxDB3 is enabled, msg.payload is a newline-separated Line Protocol string instead of the previous batch array. Each device and measurement time produces one line with a UTC Unix timestamp in nanoseconds. Use nanosecond precision and bypass any existing array converter. INVERTER, STRING and OPTIMIZER each have optional output names beside the parameters. Leave a field blank for the original name (including output_power). Names must be unique within each device type. Aliases also apply to raw output, overriding any legacy mapping. API requests always use native names. This mode uses native metric names regardless of Legacy Parameter Names. Tags are description and optional serialNumber (device ID only, never for STRING). The type is a string field. Optimizer 1.0.1 becomes Panel 1.0.01. msg.source is Optimizers and msg.debug contains input, output and sample. No valid values means no message. With the option off, the raw measurements are unchanged.</p>
   <h3>Inputs</h3>
   <dl class="message-properties">
     <dt class="optional">startDate <span class="property-type">string</span></dt>

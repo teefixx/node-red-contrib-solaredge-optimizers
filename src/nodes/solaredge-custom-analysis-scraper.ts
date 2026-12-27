@@ -56,6 +56,7 @@ module.exports = function (RED: NodeAPI) {
             node.credentials.username,
             node.credentials.password,
             node.formatForInfluxDb,
+            config.parameterAliases,
           );
           await scraper.login();
           const tree = await scraper.getTree();
