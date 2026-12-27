@@ -1,0 +1,45 @@
+// Run after build with jsdom@26 and jquery@3 available on NODE_PATH.
+const fs = require("node:fs");
+const assert = require("node:assert/strict");
+const html = fs.readFileSync("dist/nodes/solaredge-custom-analysis-scraper.html", "utf8");
+const { window } = new (require("jsdom").JSDOM)(html, { runScripts: "outside-only" });
+const $ = window.$ = require("jquery")(window);
+let definition;
+window.RED = { nodes: { registerType: (_, d) => { definition = d; } } };
+window.eval(fs.readFileSync("resources/custom-analysis-parameters.js", "utf8"));
+window.eval($('script[type="text/javascript"]').text());
+const template = $("script[data-template-name]").html();
+const node = { selectedItemTypes: ["OPTIMIZER"] };
+function open() {
+  $("body").html(template);
+  definition.oneditprepare.call(node);
+}
+function verify(type, count) {
+  const fields = $('.se-parameter-alias[data-device="' + type + '"]');
+  assert.equal(fields.length, count);
+  assert.equal(fields.parents().filter(function () { return $(this).css("display") === "none"; }).length, 0);
+  assert.equal($('#tfx-param-tabs [aria-pressed="true"]').text(), type);
+}
+open();
+verify("OPTIMIZER", 10);
+const toggle = type => $('#node-input-item-types-container [data-id="' + type + '"]').trigger("click");
+const select = type => $('#tfx-param-tabs [data-type="' + type + '"]').trigger("click");
+const alias = () => $('.se-parameter-alias[data-parameter="output_power"][data-device="OPTIMIZER"]');
+alias().val("PanelW");
+toggle("INVERTER");
+select("INVERTER");
+verify("INVERTER", 38);
+toggle("STRING");
+select("STRING");
+verify("STRING", 2);
+toggle("STRING");
+toggle("INVERTER");
+toggle("OPTIMIZER");
+assert.equal($("#tfx-param-tabs-content").css("display"), "none");
+toggle("OPTIMIZER");
+verify("OPTIMIZER", 10);
+definition.oneditsave.call(node);
+open();
+verify("OPTIMIZER", 10);
+assert.equal(alias().val(), "PanelW");
+console.log("Editor visibility and alias persistence OK");

@@ -17,6 +17,10 @@
     max-width: 220px;
     flex-shrink: 1;
   }
+  #tfx-param-tabs button[aria-pressed="true"] {
+    font-weight: bold;
+    box-shadow: inset 0 -3px currentColor;
+  }
 </style>
 <script src="./resources/node-red-contrib-solaredge-optimizers-tfx/custom-analysis-parameters.js"></script>
 <script type="text/javascript">
@@ -82,16 +86,19 @@
         }
       });
 
-      // Initialize parameter tabs
-      $("#param-tabs-content").children().hide();
+      const tabs = $("#tfx-param-tabs");
+      const panels = $("#tfx-param-tabs-content");
+      let activeType;
 
-      const tabs = RED.tabs.create({
-        id: "param-tabs",
-        onchange: function (tab) {
-          $("#param-tabs-content").children().hide();
-          $("#" + tab.id).show();
-        },
-      });
+      function showParameters(type) {
+        activeType = type;
+        panels.children().hide();
+        if (type) panels.children("#tfx-param-tab-" + type.toLowerCase()).show();
+        tabs.children().each(function () {
+          const active = this.dataset.type === type;
+          $(this).attr("aria-pressed", String(active)).toggleClass("active", active);
+        });
+      }
 
       // Reusable function to create checkboxes for a parameter type
       function createCheckboxes(
@@ -216,49 +223,18 @@
         updateToggleState();
       }
 
-      // Function to update visible tabs based on selected ItemTypes
       function updateVisibleTabs() {
-        const selectedTypes = $(
-          "#node-input-item-types-container input[type=checkbox]:checked",
-        )
-          .map(function () {
-            return $(this).data("id");
-          })
-          .get();
-
-        // Remove all existing tabs
-        $("#param-tabs").empty();
-
-        // Hide the entire parameter section if no types selected
-        if (selectedTypes.length === 0) {
-          $("#param-tabs-content").hide();
-          $("#param-tabs").parent().hide();
-          $("label:contains('Parameters')").parent().hide();
-          return;
-        } else {
-          $("#param-tabs-content").show();
-          $("#param-tabs").parent().show();
-          $("label:contains('Parameters')").parent().show();
-        }
-
-        // Hide all tab content
-        $("#param-tabs-content").children().hide();
-
-        let firstTabId = null;
-        // Add tabs for selected ItemTypes
-        selectedTypes.forEach(function (itemType) {
-          const tabId = `param-tab-${itemType.toLowerCase()}`;
-          if (tabId) {
-            const label = itemType;
-            tabs.addTab({ id: tabId, label: label });
-            if (!firstTabId) firstTabId = tabId;
-          }
+        const selected = $("#node-input-item-types-container input[data-id]:checked")
+          .map(function () { return this.dataset.id; }).get();
+        tabs.empty();
+        $("#tfx-param-heading").add(tabs).add(panels).toggle(selected.length > 0);
+        selected.forEach(function (type) {
+          $("<button>", {
+            type: "button", class: "red-ui-button",
+            "data-type": type, "aria-controls": "tfx-param-tab-" + type.toLowerCase(),
+          }).text(type).on("click", function () { showParameters(type); }).appendTo(tabs);
         });
-
-        // Show first available tab
-        if (firstTabId) {
-          $("#" + firstTabId).show();
-        }
+        showParameters(selected.includes(activeType) ? activeType : selected[0]);
       }
 
       // Create checkboxes for all parameter types
@@ -320,7 +296,7 @@
     },
     oneditsave: function () {
       const aliases = {};
-      $("#param-tabs-content .se-parameter-alias").each(function () {
+      $("#tfx-param-tabs-content .se-parameter-alias").each(function () {
         const name = this.value.trim();
         if (!name) return;
         const type = this.dataset.device;
@@ -475,33 +451,30 @@
 
   <hr style="margin: 20px 0; border: none; border-top: 1px solid #ddd;" />
 
-  <div class="se-form-row">
-    <label style="width: 100%; margin-bottom: 10px;">Parameters</label>
-  </div>
-  <div class="se-form-row">
-    <ul style="min-width: 600px; margin-bottom: 20px;" id="param-tabs"></ul>
-  </div>
+  <div id="tfx-param-heading" style="margin-bottom: 8px;">Parameters</div>
+  <div id="tfx-param-tabs" role="group" aria-label="Parameters"
+       style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px;"></div>
 
   <div
-    id="param-tabs-content"
+    id="tfx-param-tabs-content"
     style="min-height: 200px; border: 1px solid #ddd; padding: 10px; margin-bottom: 20px;"
   >
-    <div id="param-tab-site" style="display:none">
+    <div id="tfx-param-tab-site" style="display:none">
       <div id="node-input-site-parameters-container"></div>
     </div>
-    <div id="param-tab-inverter" style="display:none">
+    <div id="tfx-param-tab-inverter" style="display:none">
       <div id="node-input-inverter-parameters-container"></div>
     </div>
-    <div id="param-tab-string" style="display:none">
+    <div id="tfx-param-tab-string" style="display:none">
       <div id="node-input-string-parameters-container"></div>
     </div>
-    <div id="param-tab-optimizer" style="display:none">
+    <div id="tfx-param-tab-optimizer" style="display:none">
       <div id="node-input-optimizer-parameters-container"></div>
     </div>
-    <div id="param-tab-meter" style="display:none">
+    <div id="tfx-param-tab-meter" style="display:none">
       <div id="node-input-meter-parameters-container"></div>
     </div>
-    <div id="param-tab-battery" style="display:none">
+    <div id="tfx-param-tab-battery" style="display:none">
       <div id="node-input-battery-parameters-container"></div>
     </div>
   </div>

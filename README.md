@@ -9,7 +9,7 @@ This is a node for Node-RED to scrape optimizer data from your SolarEdge cloud. 
 Build the archive with `npm ci` and `npm pack` in the source directory. Copy it to your Node-RED user directory and run the following command there.
 
 ```
-npm install ./node-red-contrib-solaredge-optimizers-tfx-0.7.1.tgz
+npm install ./node-red-contrib-solaredge-optimizers-tfx-0.7.2.tgz
 ```
 
 ## Usage
