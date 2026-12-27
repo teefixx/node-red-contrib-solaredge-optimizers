@@ -487,14 +487,13 @@
     battery charge/discharge power) have no equivalent here.
   </p>
   <p>
-    <b>Legacy Parameter Names</b>: enable this to have the output (and
-    InfluxDB field names) use the old <code>solaredge-diagram-data-scraper</code>
+    <b>Legacy Parameter Names</b>: with InfluxDB3 disabled, enable this to have the output use the old <code>solaredge-diagram-data-scraper</code>
     names again, for continuity with data collected under that node. Old
     parameter names are also always accepted as input regardless of this
     setting. Only parameters with a verified old-name equivalent are
     affected - everything else keeps its current name either way.
   </p>
-  <p>When Format for InfluxDB3 is enabled, msg.payload is a newline-separated Line Protocol string instead of the previous batch array. Each device and measurement time produces one line with a UTC Unix timestamp in nanoseconds. Use nanosecond precision and bypass any existing array converter. An empty string indicates no valid points. With the option off, the raw measurements are unchanged.</p>
+  <p>When Format for InfluxDB3 is enabled, msg.payload is a newline-separated Line Protocol string instead of the previous batch array. Each device and measurement time produces one line with a UTC Unix timestamp in nanoseconds. Use nanosecond precision and bypass any existing array converter. All selected INVERTER, STRING and OPTIMIZER metrics retain their original names, including output_power. This mode uses native metric names regardless of Legacy Parameter Names. Tags are description and optional serialNumber (device ID only, never for STRING). The type is a string field. Optimizer 1.0.1 becomes Panel 1.0.01. msg.source is Optimizers and msg.debug contains input, output and sample. No valid values means no message. With the option off, the raw measurements are unchanged.</p>
   <h3>Inputs</h3>
   <dl class="message-properties">
     <dt class="optional">startDate <span class="property-type">string</span></dt>

@@ -5,7 +5,7 @@ export class InfluxDbUtils {
   static formatMeasurementsForInfluxDb3(
     measurements: Measurements,
     influxMeasurementName: string,
-  ): string {
+  ) {
     function escapeName(value: string, table = false): string {
       if (!value || /[\r\n]/.test(value) || (table && value.startsWith("#"))) {
         throw new Error("Invalid InfluxDB3 name or tag");
@@ -14,27 +14,46 @@ export class InfluxDbUtils {
     }
 
     const table = escapeName(influxMeasurementName, true);
+    const points = this.formatMeasurementsForInfluxDb(measurements, influxMeasurementName, true);
     const lines: string[] = [];
-    // Reuse device grouping and tag names from the original batch formatter.
-    for (const point of this.formatMeasurementsForInfluxDb(measurements, influxMeasurementName)) {
+    for (const point of points) {
+      const { itemType, deviceName, deviceId } = point.tags;
+      if (!["INVERTER", "STRING", "OPTIMIZER"].includes(itemType)) continue;
       if (!Number.isSafeInteger(point.timestamp)) continue;
-      const fields = Object.entries(point.fields)
-        .filter(([, value]) => Number.isFinite(value))
-        .map(([key, value]) => escapeName(key) + "=" + value);
+
+      const fields: string[] = [];
+      for (const [key, value] of Object.entries(point.fields)) {
+        if (!Number.isFinite(value) || key === "type") continue;
+        fields.push(escapeName(key) + "=" + value);
+      }
       if (!fields.length) continue;
-      const tags = Object.entries(point.tags)
-        .filter(([, value]) => value)
-        .map(([key, value]) => "," + escapeName(key) + "=" + escapeName(value))
-        .join("");
+      fields.push('type="' + itemType + '"');
+
+      let line = table;
+      if (deviceName) {
+        const description = itemType === "OPTIMIZER"
+          ? deviceName.replace(/^Optimizer\s+/i, "Panel ")
+              .replace(/(\d+\.\d+\.)(\d)$/, (_, prefix, digit) => prefix + "0" + digit)
+          : deviceName;
+        line += ",description=" + escapeName(description);
+      }
+      if (itemType !== "STRING" && deviceId && String(deviceId) !== "0") {
+        line += ",serialNumber=" + escapeName(String(deviceId));
+      }
       const ns = BigInt(point.timestamp) * 1000000n;
-      lines.push(table + tags + " " + fields.join(",") + " " + ns);
+      lines.push(line + " " + fields.join(",") + " " + ns);
     }
-    return lines.join("\n");
+    return {
+      payload: lines.join("\n"),
+      source: "Optimizers",
+      debug: { input: points.length, output: lines.length, sample: lines.slice(0, 3) },
+    };
   }
 
   static formatMeasurementsForInfluxDb(
     measurements: Measurements,
     influxMeasurementName: string,
+    separateDevices = false,
   ): InfluxDbEntry[] {
     // Group by device and timestamp
     const groupedData = new Map<
@@ -47,7 +66,9 @@ export class InfluxDbUtils {
 
     measurements.forEach((record) => {
       // Create unique device key
-      const deviceKey = `${record.device.itemType}_${
+      const deviceKey = separateDevices
+        ? JSON.stringify([record.device.itemType, record.device.id, record.device.identifier, record.deviceName])
+        : `${record.device.itemType}_${
         record.device.id || record.device.identifier || record.deviceName
       }`;
 

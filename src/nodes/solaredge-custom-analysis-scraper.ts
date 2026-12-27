@@ -55,6 +55,7 @@ module.exports = function (RED: NodeAPI) {
             node.siteId,
             node.credentials.username,
             node.credentials.password,
+            node.formatForInfluxDb,
           );
           await scraper.login();
           const tree = await scraper.getTree();
@@ -87,7 +88,7 @@ module.exports = function (RED: NodeAPI) {
           const measurements: Measurements = await scraper.getMeasurements(
             measurementRequestData,
             node.measurementGranularity,
-            node.useLegacyParameterNames,
+            node.formatForInfluxDb ? false : node.useLegacyParameterNames,
             startDate,
             endDate,
             queryHours,
@@ -112,14 +113,19 @@ module.exports = function (RED: NodeAPI) {
             });
           }
           // format for InfluxDB if selected
-          if (node.formatForInfluxDb && node.influxDbMeasurement) {
+          if (node.formatForInfluxDb) {
             const influxFormattedMeasurements =
               InfluxDbUtils.formatMeasurementsForInfluxDb3(
                 measurements,
                 node.influxDbMeasurement,
               );
-            msg.payload = influxFormattedMeasurements;
-            Object.assign(msg, { source: "SolarEdge" });
+            if (!influxFormattedMeasurements.debug.output) {
+              node.status({ fill: "yellow", shape: "ring",
+                text: "0/" + influxFormattedMeasurements.debug.input + " Datensätze " + lastQuery() });
+              done();
+              return;
+            }
+            Object.assign(msg, influxFormattedMeasurements);
           } else {
             msg.payload = measurements;
           }
@@ -130,6 +136,10 @@ module.exports = function (RED: NodeAPI) {
             error instanceof Error ? error.message : "Unknown error occurred";
           node.warn(`Error while fetching optimizer data: ${errorMessage}`);
           node.status({ fill: "red", shape: "ring", text: "Error " + lastQuery() });
+          if (node.formatForInfluxDb) {
+            done(new Error(errorMessage));
+            return;
+          }
           msg.payload = { error: errorMessage };
         }
 

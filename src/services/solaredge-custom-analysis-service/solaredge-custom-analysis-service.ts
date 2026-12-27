@@ -56,7 +56,7 @@ export class SolarEdgeCustomAnalysisScraperService {
   private password: string;
   private api: AxiosInstance;
 
-  constructor(siteid: string, username: string, password: string) {
+  constructor(siteid: string, username: string, password: string, private readonly strictDeviceId = false) {
     this.siteId = siteid;
     this.username = username;
     this.password = password;
@@ -504,7 +504,7 @@ export class SolarEdgeCustomAnalysisScraperService {
           measurements.push({
             device: {
               itemType: request.device.itemType,
-              id: request.device.id || request.device.identifier || "",
+              id: request.device.id || (this.strictDeviceId ? "" : request.device.identifier) || "",
               identifier: request.device.identifier || request.device.id || "",
               connectedToInverter: request.device.connectedToInverter,
               uuid: request.device.uuid,
