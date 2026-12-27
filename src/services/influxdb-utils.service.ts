@@ -2,6 +2,36 @@ import { InfluxDbEntry } from "../models/types";
 import { Measurements } from "./solaredge-diagram-scraper-service/models/measurements";
 
 export class InfluxDbUtils {
+  static formatMeasurementsForInfluxDb3(
+    measurements: Measurements,
+    influxMeasurementName: string,
+  ): string {
+    function escapeName(value: string, table = false): string {
+      if (!value || /[\r\n]/.test(value) || (table && value.startsWith("#"))) {
+        throw new Error("Invalid InfluxDB3 name or tag");
+      }
+      return value.replace(table ? /[\\ ,]/g : /[\\ ,=]/g, "\\$&");
+    }
+
+    const table = escapeName(influxMeasurementName, true);
+    const lines: string[] = [];
+    // Reuse device grouping and tag names from the original batch formatter.
+    for (const point of this.formatMeasurementsForInfluxDb(measurements, influxMeasurementName)) {
+      if (!Number.isSafeInteger(point.timestamp)) continue;
+      const fields = Object.entries(point.fields)
+        .filter(([, value]) => Number.isFinite(value))
+        .map(([key, value]) => escapeName(key) + "=" + value);
+      if (!fields.length) continue;
+      const tags = Object.entries(point.tags)
+        .filter(([, value]) => value)
+        .map(([key, value]) => "," + escapeName(key) + "=" + escapeName(value))
+        .join("");
+      const ns = BigInt(point.timestamp) * 1000000n;
+      lines.push(table + tags + " " + fields.join(",") + " " + ns);
+    }
+    return lines.join("\n");
+  }
+
   static formatMeasurementsForInfluxDb(
     measurements: Measurements,
     influxMeasurementName: string,

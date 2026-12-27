@@ -114,11 +114,12 @@ module.exports = function (RED: NodeAPI) {
           // format for InfluxDB if selected
           if (node.formatForInfluxDb && node.influxDbMeasurement) {
             const influxFormattedMeasurements =
-              InfluxDbUtils.formatMeasurementsForInfluxDb(
+              InfluxDbUtils.formatMeasurementsForInfluxDb3(
                 measurements,
                 node.influxDbMeasurement,
               );
             msg.payload = influxFormattedMeasurements;
+            Object.assign(msg, { source: "SolarEdge" });
           } else {
             msg.payload = measurements;
           }

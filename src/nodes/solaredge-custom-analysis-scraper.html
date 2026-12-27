@@ -419,7 +419,7 @@
     <input type="checkbox" id="node-input-collectLifetimeEnergy" />
   </div>
   <div class="se-form-row">
-    <label for="node-input-formatForInfluxDb"> Format for InfluxDB </label>
+    <label for="node-input-formatForInfluxDb"> Format for InfluxDB3 </label>
     <input type="checkbox" id="node-input-formatForInfluxDb" />
   </div>
   <div class="se-form-row" id="influxDbMeasurement-form-row">
@@ -494,6 +494,7 @@
     setting. Only parameters with a verified old-name equivalent are
     affected - everything else keeps its current name either way.
   </p>
+  <p>When Format for InfluxDB3 is enabled, msg.payload is a newline-separated Line Protocol string instead of the previous batch array. Each device and measurement time produces one line with a UTC Unix timestamp in nanoseconds. Use nanosecond precision and bypass any existing array converter. An empty string indicates no valid points. With the option off, the raw measurements are unchanged.</p>
   <h3>Inputs</h3>
   <dl class="message-properties">
     <dt class="optional">startDate <span class="property-type">string</span></dt>
