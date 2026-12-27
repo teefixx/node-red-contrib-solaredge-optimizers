@@ -18,7 +18,7 @@
     flex-shrink: 1;
   }
 </style>
-<script src="./resources/node-red-contrib-solaredge-optimizers/custom-analysis-parameters.js"></script>
+<script src="./resources/node-red-contrib-solaredge-optimizers-tfx/custom-analysis-parameters.js"></script>
 <script type="text/javascript">
   RED.nodes.registerType("solaredge-custom-analysis-scraper-tfx", {
     category: "function",
@@ -100,7 +100,7 @@
         selectedKey,
         idPrefix,
       ) {
-        const defs = window.SOLAREDGE_CUSTOM_ANALYSIS_ENUMS || {};
+        const defs = window.SOLAREDGE_TFX_CUSTOM_ANALYSIS_ENUMS || {};
         const items = defs[enumKey] || [];
         const selectedItems = Array.isArray(self[selectedKey])
           ? self[selectedKey]

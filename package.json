@@ -1,18 +1,20 @@
 {
-  "name": "node-red-contrib-solaredge-optimizers",
+  "name": "node-red-contrib-solaredge-optimizers-tfx",
   "version": "0.7.1",
-  "description": "Read optimizer data from solaredge cloud",
-  "main": "dist/nodes/solaredge-optimizers.js",
+  "description": "SolarEdge Custom Analysis TFX for Node-RED with configurable output names and InfluxDB 3 Line Protocol",
+  "main": "dist/nodes/solaredge-custom-analysis-scraper.js",
   "scripts": {
-    "build": "tsc && copyfiles -u 2 src/nodes/*.html dist/nodes && node scripts/gen-editor-params.cjs",
+    "build": "npm run clean && tsc && copyfiles -u 2 src/nodes/*.html dist/nodes && node scripts/gen-editor-params.cjs",
     "build:watch": "tsc --watch",
     "dev": "npm run build:watch",
-    "prepublishOnly": "npm run build",
-    "clean": "rimraf dist",
-    "node-red": "node /usr/local/lib/node_modules/node-red/red.js"
+    "clean": "rimraf dist resources",
+    "node-red": "node /usr/local/lib/node_modules/node-red/red.js",
+    "prepack": "npm run build"
   },
   "files": [
     "dist/",
+    "!dist/nodes/solaredge-diagram-data-scraper.*",
+    "!dist/nodes/solaredge-optimizers.*",
     "resources/",
     "examples/",
     "README.md",
@@ -21,8 +23,6 @@
   "node-red": {
     "version": ">=3.1.1",
     "nodes": {
-      "solaredge-optimizers": "dist/nodes/solaredge-optimizers.js",
-      "solaredge-diagram-data-scraper": "dist/nodes/solaredge-diagram-data-scraper.js",
       "solaredge-custom-analysis-scraper-tfx": "dist/nodes/solaredge-custom-analysis-scraper.js"
     }
   },
@@ -39,7 +39,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/danisahni/node-red-contrib-solaredge-optimizers.git"
+    "url": "git+https://github.com/teefixx/node-red-contrib-solaredge-optimizers.git"
   },
   "dependencies": {
     "amazon-cognito-identity-js": "^6.3.20",

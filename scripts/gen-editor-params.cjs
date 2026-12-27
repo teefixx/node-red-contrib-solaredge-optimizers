@@ -8,31 +8,18 @@ const targets = [
       "..",
       "dist",
       "services",
-      "solaredge-diagram-scraper-service",
-      "models",
-      "parameters.js",
-    ),
-    globalVar: "SOLAREDGE_ENUMS",
-    outFile: "parameters.js",
-  },
-  {
-    paramsPath: path.join(
-      __dirname,
-      "..",
-      "dist",
-      "services",
       "solaredge-custom-analysis-service",
       "models",
       "parameters.js",
     ),
-    globalVar: "SOLAREDGE_CUSTOM_ANALYSIS_ENUMS",
+    globalVar: "SOLAREDGE_TFX_CUSTOM_ANALYSIS_ENUMS",
     outFile: "custom-analysis-parameters.js",
   },
 ];
 
 const outDirs = [
   path.join(__dirname, "..", "resources"),
-  path.join(__dirname, "..", "resources", "node-red-contrib-solaredge-optimizers"),
+  path.join(__dirname, "..", "resources", "node-red-contrib-solaredge-optimizers-tfx"),
 ];
 
 for (const { paramsPath, globalVar, outFile } of targets) {
