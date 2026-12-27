@@ -269,7 +269,7 @@ export class SolarEdgeCustomAnalysisScraperService {
 
   /**
    * Fetches the requested measurements for the UTC calendar days
-   * startDate..endDate (inclusive, YYYY-MM-DD). Defaults to today if neither
+   * startDate..endDate (inclusive, YYYY-MM-DD). Uses queryHours or today if neither
    * is given; if only one is given, only that day is fetched. Ranges longer
    * than MAX_DAYS_PER_REQUEST are split into several requests and merged.
    */
@@ -279,7 +279,29 @@ export class SolarEdgeCustomAnalysisScraperService {
     useLegacyParameterNames: boolean = false,
     startDate?: string,
     endDate?: string,
+    queryHours?: number,
   ): Promise<Measurements> {
+    if (!requestedMeasurements.length) return [];
+    if (!startDate && !endDate && queryHours !== undefined) {
+      const hour = 3600000;
+      const interval = {
+        FIVE_MINUTES: 300000, QUARTER_HOUR: 900000, HOUR: hour, DAY: 24 * hour,
+      }[granularity];
+      if (!Number.isInteger(queryHours) || queryHours < 1 ||
+          queryHours > 24 * SolarEdgeCustomAnalysisScraperService.MAX_DAYS_PER_REQUEST ||
+          (queryHours > 23 && queryHours % 24 !== 0)) {
+        throw new Error("Abfrage Zeitraum: 1–23 Stunden oder 1–14 Tage auswählen");
+      }
+      if (queryHours * hour < interval) {
+        throw new Error("Für Tageswerte mindestens 1 Tag auswählen");
+      }
+      const until = Math.floor(Date.now() / interval) * interval;
+      return this.getMeasurementsForRange(
+        requestedMeasurements, granularity, useLegacyParameterNames,
+        new Date(until - queryHours * hour).toISOString(),
+        new Date(until).toISOString(),
+      );
+    }
     if (!startDate && !endDate) {
       startDate = endDate = new Date().toISOString().slice(0, 10);
     } else if (!startDate) {
@@ -287,7 +309,6 @@ export class SolarEdgeCustomAnalysisScraperService {
     } else if (!endDate) {
       endDate = startDate;
     }
-    if (requestedMeasurements.length === 0) return [];
 
     const DAY_MS = 24 * 60 * 60 * 1000;
     const end = Date.parse(`${endDate}T00:00:00.000Z`);
@@ -309,8 +330,8 @@ export class SolarEdgeCustomAnalysisScraperService {
         requestedMeasurements,
         granularity,
         useLegacyParameterNames,
-        new Date(chunkStart).toISOString().slice(0, 10),
-        new Date(chunkEnd).toISOString().slice(0, 10),
+        new Date(chunkStart).toISOString(),
+        new Date(chunkEnd + DAY_MS - 1).toISOString(),
       );
       for (const record of chunk) {
         const key = `${record.device.itemType}:${record.device.id}:${record.device.uuid ?? ""}:${record.measurementType}`;
@@ -335,8 +356,8 @@ export class SolarEdgeCustomAnalysisScraperService {
     requestedMeasurements: MeasurementRequestData,
     granularity: MeasurementGranularity,
     useLegacyParameterNames: boolean,
-    startDate: string,
-    endDate: string,
+    from: string,
+    to: string,
   ): Promise<Measurements> {
 
     // Group by itemType, then by metric category within that itemType,
@@ -378,9 +399,6 @@ export class SolarEdgeCustomAnalysisScraperService {
     }
 
     if (groups.size === 0) return [];
-
-    const from = `${startDate}T00:00:00.000Z`;
-    const to = `${endDate}T23:59:59.999Z`;
 
     const datasources = Array.from(groups.values()).map((group) => {
       const metrics = Array.from(group.parameters).map((uri) =>
@@ -430,7 +448,7 @@ export class SolarEdgeCustomAnalysisScraperService {
       // "Optimizer output power data older than 90 days is not available".
       const reason = error.response?.data?.message ?? error.message;
       throw new Error(
-        `getMeasurements failed for ${startDate}..${endDate}: ${reason}`,
+        `getMeasurements failed for ${from}..${to}: ${reason}`,
       );
     }
 

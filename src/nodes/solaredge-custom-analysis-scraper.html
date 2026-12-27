@@ -31,6 +31,7 @@
         },
       },
       timeZoneSettings: { value: "UTC" },
+      queryHours: { value: "1", required: true },
       measurementGranularity: { value: "FIVE_MINUTES" },
       useLegacyParameterNames: { value: false },
       collectLifetimeEnergy: { value: false },
@@ -60,6 +61,16 @@
       return this.name || "solaredge-custom-analysis-scraper";
     },
     oneditprepare: function () {
+      const period = $("#node-input-queryHours");
+      function updatePeriods() {
+        const daily = $("#node-input-measurementGranularity").val() === "DAY";
+        period.find("option").each(function () {
+          this.disabled = daily && Number(this.value) < 24;
+        });
+        if (daily && Number(period.val()) < 24) period.val("24");
+      }
+      $("#node-input-measurementGranularity").on("change", updatePeriods);
+      updatePeriods();
       const self = this;
 
       $("#node-input-formatForInfluxDb").change(function () {
@@ -341,6 +352,52 @@
     </select>
   </div>
   <div class="se-form-row">
+    <label for="node-input-queryHours">Abfrage Zeitraum</label>
+    <select id="node-input-queryHours">
+      <optgroup label="Stunden">
+        <option value="1">1 Stunde</option>
+        <option value="2">2 Stunden</option>
+        <option value="3">3 Stunden</option>
+        <option value="4">4 Stunden</option>
+        <option value="5">5 Stunden</option>
+        <option value="6">6 Stunden</option>
+        <option value="7">7 Stunden</option>
+        <option value="8">8 Stunden</option>
+        <option value="9">9 Stunden</option>
+        <option value="10">10 Stunden</option>
+        <option value="11">11 Stunden</option>
+        <option value="12">12 Stunden</option>
+        <option value="13">13 Stunden</option>
+        <option value="14">14 Stunden</option>
+        <option value="15">15 Stunden</option>
+        <option value="16">16 Stunden</option>
+        <option value="17">17 Stunden</option>
+        <option value="18">18 Stunden</option>
+        <option value="19">19 Stunden</option>
+        <option value="20">20 Stunden</option>
+        <option value="21">21 Stunden</option>
+        <option value="22">22 Stunden</option>
+        <option value="23">23 Stunden</option>
+      </optgroup>
+      <optgroup label="Tage">
+        <option value="24">1 Tag</option>
+        <option value="48">2 Tage</option>
+        <option value="72">3 Tage</option>
+        <option value="96">4 Tage</option>
+        <option value="120">5 Tage</option>
+        <option value="144">6 Tage</option>
+        <option value="168">7 Tage</option>
+        <option value="192">8 Tage</option>
+        <option value="216">9 Tage</option>
+        <option value="240">10 Tage</option>
+        <option value="264">11 Tage</option>
+        <option value="288">12 Tage</option>
+        <option value="312">13 Tage</option>
+        <option value="336">14 Tage</option>
+      </optgroup>
+    </select>
+  </div>
+  <div class="se-form-row">
     <label for="node-input-measurementGranularity"> Measurement Interval </label>
     <select id="node-input-measurementGranularity" placeholder="choose">
       <option value="FIVE_MINUTES">5 minutes</option>
@@ -451,7 +508,7 @@
     </dd>
   </dl>
   <p>
-    If neither is set, the node fetches today (UTC). Use these to archive
+    If neither is set, Abfrage Zeitraum selects a rolling window (default 1 hour, up to 14 days). The end is rounded down to the last completed interval (UTC). Daily resolution requires at least one day. Use these to archive
     past data, e.g. after a database outage. Longer ranges are split into
     several requests automatically, so the selected Measurement Interval is
     kept for any range length (as of October 2026, meter values always come

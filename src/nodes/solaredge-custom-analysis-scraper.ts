@@ -20,6 +20,10 @@ module.exports = function (RED: NodeAPI) {
   ) {
     RED.nodes.createNode(this, config);
 
+    const queryHours = Number(config.queryHours ?? (config.measurementGranularity === "DAY" ? "24" : "1"));
+    const lastQuery = () => new Date().toLocaleString("de-AT", {
+      dateStyle: "short", timeStyle: "medium",
+    });
     this.siteId = config.siteId;
     this.timeZoneSettings = config.timeZoneSettings;
     this.collectLifetimeEnergy = config.collectLifetimeEnergy;
@@ -86,6 +90,7 @@ module.exports = function (RED: NodeAPI) {
             node.useLegacyParameterNames,
             startDate,
             endDate,
+            queryHours,
           );
           // collect lifetime energy data if selected
           if (node.collectLifetimeEnergy) {
@@ -118,12 +123,12 @@ module.exports = function (RED: NodeAPI) {
             msg.payload = measurements;
           }
 
-          node.status({ fill: "green", shape: "dot", text: "Success" });
+          node.status({ fill: "green", shape: "dot", text: "Letzte Abfrage: " + lastQuery() });
         } catch (error) {
           const errorMessage =
             error instanceof Error ? error.message : "Unknown error occurred";
           node.warn(`Error while fetching optimizer data: ${errorMessage}`);
-          node.status({ fill: "red", shape: "ring", text: "Error" });
+          node.status({ fill: "red", shape: "ring", text: "Fehler bei Abfrage: " + lastQuery() });
           msg.payload = { error: errorMessage };
         }
 
