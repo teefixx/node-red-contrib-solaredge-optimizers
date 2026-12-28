@@ -11,6 +11,10 @@ export class InfluxDbUtils {
   }
 
   static toLineProtocol(points: InfluxDbEntry[], config?: DeviceInfo) {
+    return this.serialize(points.map(deviceMapper(config, "influx")));
+  }
+
+  static serialize(points: InfluxDbEntry[]) {
     function escapeName(value: string, table = false): string {
       if (!value || /[\r\n]/.test(value) || (table && value.startsWith("#"))) {
         throw new Error("Invalid InfluxDB3 name or tag");
@@ -19,10 +23,8 @@ export class InfluxDbUtils {
     }
 
     const lines: string[] = [];
-    const map = deviceMapper(config, "influx");
     const keys = new Set<string>();
-    for (const raw of points) {
-      const point = map(raw);
+    for (const point of points) {
       const fields: string[] = [];
       for (const [key, value] of Object.entries(point.fields)) {
         const encoded = typeof value === "string"

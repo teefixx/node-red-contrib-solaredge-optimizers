@@ -51,8 +51,8 @@ test("independent outputs share one native request and preserve zero values", as
   assert.match(db.payload, /power=0,output_voltage=0,type=/);
   assert.doesNotMatch(db.payload, /temperature/);
   assert.deepEqual(arr.payload, [{
-    measurement:"SolarEdgeOptimizer", fields:{power:0,temperature:0},
-    tags:{itemType:"OPTIMIZER",deviceName:"Optimizer 1.0.1",deviceId:"abc"},
+    measurement:"SolarEdgeOptimizer", fields:{power:0,temperature:0,type:"OPTIMIZER"},
+    tags:{description:"Panel 1.0.01",serialNumber:"abc"},
     timestamp:Date.parse("2026-01-01T00:00:00Z")
   }]);
   assert.equal(arr.topic, "test");
@@ -61,10 +61,10 @@ test("independent outputs share one native request and preserve zero values", as
   assert.equal((await run({arrayParameters:{OPTIMIZER:["temperature"]}}))[0], null);
   const oldArray = await run({formatForInfluxDb:false, selectedOptimizerParameters:["temperature"]});
   assert.equal(oldArray[0], null);
-  assert.deepEqual(oldArray[1].payload[0].fields,{temperature:0});
+  assert.deepEqual(oldArray[1].payload[0].fields,{temperature:0,type:"OPTIMIZER"});
   const lifetime = await run({arrayLifetimeEnergy:true});
   assert.equal(lifetime[0], null);
-  assert.deepEqual(lifetime[1].payload[0].fields,{LIFETIME_ENERGY:0});
+  assert.deepEqual(lifetime[1].payload[0].fields,{LIFETIME_ENERGY:0,type:"OPTIMIZER"});
   const options = {
     selectedOptimizerParameters:["output_power","temperature"],
     arrayParameters:{OPTIMIZER:["temperature","output_power"]},

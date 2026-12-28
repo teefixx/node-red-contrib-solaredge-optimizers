@@ -1,4 +1,4 @@
-import { deviceMapper, DeviceInfoError } from "../services/device-info";
+import { selectedInfo, deviceMapper, DeviceInfoError } from "../services/device-info";
 import { NodeAPI, NodeMessage, NodeMessageInFlow } from "node-red";
 import { SolarEdgeCustomAnalysisScraperConfig } from "../models/types";
 import { InfluxDbUtils } from "../services/influxdb-utils.service";
@@ -166,8 +166,15 @@ module.exports = function (RED: NodeAPI) {
               return null;
             }
           }
-          const lp = db.length ? checked(() => InfluxDbUtils.toLineProtocol(db, config.deviceInfo)) : null;
-          const batch = array.length ? checked(() => array.map(deviceMapper(config.deviceInfo, "array"))) : null;
+          const shared = sameSelection && node.selectedItemTypes.every((type: ItemType) => {
+            const dbKeys = new Set(selectedInfo(config.deviceInfo, type, "influx"));
+            const arrayKeys = new Set(selectedInfo(config.deviceInfo, type, "array"));
+            return dbKeys.size === arrayKeys.size && [...dbKeys].every(key => arrayKeys.has(key));
+          });
+          const points = db.length ? checked(() => db.map(deviceMapper(config.deviceInfo, "influx"))) : null;
+          const batch = shared ? points : array.length
+            ? checked(() => array.map(deviceMapper(config.deviceInfo, "array"))) : null;
+          const lp = points ? checked(() => InfluxDbUtils.serialize(points)) : null;
           const first = lp?.debug.output ? { ...msg, ...lp } : null;
           const second = batch ? { ...msg, payload: batch } : null;
           if (warnings.length) {

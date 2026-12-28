@@ -97,6 +97,12 @@ assert.equal($("input[data-info-alias]").length, 24);
 for (const type of defs.ITEM_TYPES) {
   const section = $('[data-info-type="'+type+'"]');
   const box = (output,key) => section.find('[data-info-output="'+output+'"][data-info-key="'+key+'"]');
+  assert.equal(box("array","serialNumber").prop("disabled"),["SITE","STRING"].includes(type));
+  assert.equal(box("array","identifier").prop("checked"),false);
+  assert.equal(section.find("[data-info-alias=description]").val(),"description");
+  assert.equal(section.find("[data-info-alias=serialNumber]").val(),"serialNumber");
+  assert.equal(section.find("[data-info-alias=type]").val(),"type");
+  section.find("[data-info-alias=type]").val("");
   assert.equal(box("influx","identifier").prop("checked"),false);
   assert.equal(box("influx","serialNumber").prop("disabled"),["SITE","STRING"].includes(type));
   for (const output of ["influx","array"]) {
@@ -115,6 +121,7 @@ open();
 for (const type of defs.ITEM_TYPES) {
   const section = $('[data-info-type="'+type+'"]');
   assert.equal(section.find("[data-info-alias=description]").val(),"Location");
+  assert.equal(section.find("[data-info-alias=type]").val(),"");
   assert.deepEqual(Array.from(node.deviceInfo[type].influx),["type","identifier"]);
   assert.deepEqual(Array.from(node.deviceInfo[type].array),["description","type"]);
   assert.equal(section.find("[data-info-output=influx][data-info-key=description]").prop("checked"),false);

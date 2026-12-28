@@ -9,7 +9,7 @@ This is a node for Node-RED to scrape optimizer data from your SolarEdge cloud. 
 Build the archive with `npm ci` and `npm pack` in the source directory. Copy it to your Node-RED user directory and run the following command there.
 
 ```
-npm install ./node-red-contrib-solaredge-optimizers-tfx-0.8.1.tgz
+npm install ./node-red-contrib-solaredge-optimizers-tfx-0.8.2.tgz
 ```
 
 ## Outputs
@@ -17,28 +17,30 @@ npm install ./node-red-contrib-solaredge-optimizers-tfx-0.8.1.tgz
 Choose InfluxDB and Array independently for every parameter. Select both to share the same request. The header checkboxes select all parameters in one column. Lifetime Energy has its own pair of checkboxes.
 
 1. InfluxDB 3 Line Protocol in `msg.payload`.
-2. An array of original-style records in `msg.payload`, grouped by device and Unix timestamp in milliseconds.
+2. An array of records in `msg.payload`, grouped by device and Unix timestamp in milliseconds.
 
-**Migration from 0.8.0:** Output 2 now returns rows instead of per-metric time series. Use `row.fields.power`, `row.tags.deviceName` and `row.timestamp` when iterating over the payload.
+**Migration to 0.8.2** – Existing InfluxDB column names and custom aliases are retained. Update array consumers to read the shared names below. Both ports use the same normalized panel names and serial number rules. Previously saved selections remain independent, so check both columns, especially identifier.
 
 ```json
-[{"measurement":"SolarEdgeOptimizer","fields":{"power":0},"tags":{"itemType":"INVERTER","deviceName":"Inverter 1","deviceId":"ABC-12","identifier":"ABC"},"timestamp":1798342800000}]
+[{"measurement":"SolarEdgeOptimizer","fields":{"power":0,"type":"INVERTER"},"tags":{"description":"Inverter 1","serialNumber":"ABC-12"},"timestamp":1798342800000}]
 ```
 
-With matching selections (including Lifetime Energy), both outputs use the same rows. Field aliases apply to both. By default, output 1 converts milliseconds to nanoseconds, maps itemType to type and deviceName to description, and uses eligible device IDs as serialNumber. Output 2 retains the original device name and identifier. Both keep finite numbers, including zero, and nonblank single-line strings. Numeric strings remain strings. Use consistent field types in InfluxDB. Missing values, invalid timestamps, non-finite numbers and multiline strings are skipped. Rows without valid fields are omitted.
+With matching selections (including Lifetime Energy), both outputs share one set of points. Output 1 converts milliseconds to nanoseconds. Both keep finite numbers, including zero, and nonblank single-line strings. Numeric strings remain strings. Use consistent field types in InfluxDB. Missing values, invalid timestamps, non-finite numbers and multiline strings are skipped. Rows without valid fields are omitted.
 
 Empty outputs remain silent. InfluxDB wiring stays on port 1. When upgrading from raw mode in 0.7.x, move the existing wire to port 2 before deploying. Request errors go to Catch.
 
 ## Device Information
 
-All six tabs offer separate InfluxDB and Array checkboxes and one shared alternative name per metadata key. Blank names preserve the original keys for each output.
+Each device tab has separate selection boxes and one shared Alternative name per key. Clear a name to use the native key. The editor pre-fills the existing InfluxDB names unless you already set an alias.
 
-| Setting | InfluxDB default | Array default |
+| Native key | Alternative name | Role on both outputs |
 | --- | --- | --- |
-| description | description (tag) | deviceName |
-| serialNumber | serialNumber (tag, except SITE and STRING) | deviceId |
-| type | type (string field) | itemType |
-| identifier | off | identifier |
+| deviceName | description | tag |
+| deviceId | serialNumber | tag except for SITE, STRING and zero or missing IDs |
+| itemType | type | string field |
+| identifier | | optional tag, off by default |
+
+For the SolarEdgeOptimizer table, retain the OPTIMIZER alias `output_power` → `power`. Leave `output_voltage`, `panel_voltage`, `panel_current`, `temperature` and INVERTER/STRING `power` unchanged.
 
 Keep at least one unique identifying tag per output and type. The editor warns when clearing the last one. Type alone is insufficient. Missing, zero or ambiguous device identities suppress the affected batch with a warning. The check is per response, so prefer stable device IDs across requests. Changing InfluxDB tags may create new series.
 
@@ -73,7 +75,7 @@ Resolution and history are set by SolarEdge and may change.
 Fetching a range that overlaps data already in InfluxDB does not create duplicates: InfluxDB identifies a point by measurement, tags and timestamp, so the existing point is simply overwritten with the same values. Keep in mind:
 
 - **Use the same Measurement Interval** as for your regular data, or a separate InfluxDB measurement name per interval. 15 minute, hourly and daily timestamps coincide with some 5 minute timestamps, so backfilling with a different interval into the same measurement overwrites those points with aggregated values.
-- Renaming a device in SolarEdge changes the `deviceName` tag and therefore starts a new series.
+- Renaming a device in SolarEdge changes the `description` tag and therefore starts a new series.
 
 ## Sources / Credits
 

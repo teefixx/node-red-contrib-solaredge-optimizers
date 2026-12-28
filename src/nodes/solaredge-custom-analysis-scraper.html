@@ -177,6 +177,7 @@
         if (editable) {
           const info = self.deviceInfo?.[deviceType] || {};
           const allKeys = ["description", "serialNumber", "type", "identifier"];
+          const nativeNames = {description:"deviceName",serialNumber:"deviceId",type:"itemType",identifier:"identifier"};
           const serialAvailable = !["SITE", "STRING"].includes(deviceType);
           const section = $("<div>").attr("data-info-type", deviceType).insertBefore($toggleRow);
           const header = $("<div>").css(layout).appendTo(section);
@@ -186,20 +187,20 @@
           }
           for (const key of allKeys) {
             const row = $("<div>").css({...layout, margin:"5px 0"}).appendTo(section);
-            $("<span>").text(key).appendTo(row);
+            $("<span>").text(nativeNames[key]).appendTo(row);
             for (const output of ["influx", "array"]) {
-              const unavailable = key === "serialNumber" && output === "influx" && !serialAvailable;
-              const selected = info[output]?.includes(key) ?? (output === "array" || key !== "identifier");
+              const unavailable = key === "serialNumber" && !serialAvailable;
+              const selected = info[output]?.includes(key) ?? (key !== "identifier");
               const label = deviceType+" "+key+" "+(output === "influx" ? "InfluxDB" : "Array");
               $("<input type='checkbox'>").attr({
                 "data-info-output":output, "data-info-key":key, "aria-label":label,
-                title:unavailable ? "No serial number for this device type in InfluxDB" : label
+                title:unavailable ? "No serial number for this device type" : label
               }).css({width:"auto",margin:"0 auto"}).prop("disabled",unavailable)
                 .prop("checked",!unavailable && selected).appendTo(row);
             }
             $("<input type='text'>").attr({"data-info-alias":key, autocomplete:"off",
               "aria-label":deviceType+" "+key+" – alternative name"})
-              .val(info.aliases?.[key] || "").css({width:"100%",minWidth:0}).appendTo(row);
+              .val(info.aliases?.[key] ?? (key === "identifier" ? "" : key)).css({width:"100%",minWidth:0}).appendTo(row);
           }
           const warning = $("<div role='alert'>").css({color:"var(--red-ui-text-color-error, #b44)",
             margin:"6px 0"}).hide().appendTo(section);
@@ -385,7 +386,7 @@
         });
         $(this).find("input[data-info-alias]").each(function () {
           const value = this.value.trim();
-          if (value) info.aliases[this.dataset.infoAlias] = value;
+          info.aliases[this.dataset.infoAlias] = value;
         });
         deviceInfo[this.dataset.infoType] = info;
       });
@@ -577,17 +578,18 @@
     An empty output sends no message.</li>
   </ol>
   <h3>Device Information</h3>
-  <p>Each device tab has separate InfluxDB and Array checkboxes for device information.
-  A non-empty alternative name changes the key on both outputs. It does not change the
-  value. Use distinct names for metadata and measurements. Leave names blank for these defaults.</p>
+  <p>Version 0.8.2 uses one naming scheme for both outputs. Select the same device
+  information, measurements and Lifetime Energy options for identical points.
+  Existing selections stay independent. Check identifier on both sides or neither.</p>
+  <p>The editor shows native keys on the left. Alternative names preserve existing
+  InfluxDB columns. Custom names take precedence. Clear an alternative name to use
+  the native key on both outputs. Changing a key can affect existing dashboards.</p>
   <ul>
-    <li><b>description</b> is an InfluxDB tag. The array uses deviceName.
-    Optimizer 1.0.1 becomes Panel 1.0.01 only in InfluxDB.</li>
-    <li><b>serialNumber</b> is an InfluxDB tag based on deviceId. SITE and STRING
-    have no InfluxDB serial number. The array keeps deviceId if present.</li>
-    <li><b>identifier</b> is an optional tag. By default only the array includes it.</li>
-    <li><b>type</b> is a string field in InfluxDB and itemType in the array.
-    Many devices share a type, so it cannot identify a device.</li>
+    <li><b>deviceName → description</b> (tag). Optimizer 1.0.1 becomes Panel 1.0.01.</li>
+    <li><b>deviceId → serialNumber</b> (tag). Both outputs omit missing or zero IDs
+    and omit serial numbers for SITE and STRING.</li>
+    <li><b>itemType → type</b> (string field). A type alone cannot identify a device.</li>
+    <li><b>identifier</b> is an optional tag, off by default for new selections.</li>
   </ul>
   <p>Keep at least one identifying tag selected per device type and output.
   The editor warns and restores the last tag if you clear it. Prefer stable, unique
@@ -598,8 +600,8 @@
   <h3>Measurements</h3>
   <p>Choose parameters separately for SITE, INVERTER, STRING, OPTIMIZER,
   METER and BATTERY. Availability depends on the site and device.
-  Alternative names affect output only. For example, enter <code>PanelW</code>
-  next to <code>output_power</code> to export it as <code>PanelW</code>.
+  Alternative names affect output only. For example, enter <code>power</code>
+  next to <code>output_power</code> to export it as <code>power</code>.
   Use unique names within each type. Avoid time, type, description and serialNumber.</p>
   <p>Leave the alternative name empty to use the original SolarEdge parameter name.
   A custom name applies to both outputs.
@@ -619,15 +621,18 @@
   writer without an array converter. <code>msg.source</code> is Optimizers.
   <code>msg.debug</code> contains input and output counts and up to three sample lines.</p>
   <h3>Output 2 — Array</h3>
-  <p>Since 0.8.1, <code>msg.payload</code> is an array with one object per device
+  <p><code>msg.payload</code> is an array with one object per device
   and timestamp. Each object has <code>measurement</code> (the configured table),
-  <code>fields</code> (selected values), <code>tags</code> (by default itemType, deviceName,
-  deviceId and identifier when available) and <code>timestamp</code> in Unix milliseconds.</p>
+  <code>fields</code> (measurements and optional type), <code>tags</code> (device
+  identifiers) and <code>timestamp</code> in Unix milliseconds. When migrating from
+  0.8.1, update array consumers from tags.itemType to fields.type, tags.deviceName
+  to tags.description and tags.deviceId to tags.serialNumber, subject to your aliases.</p>
+  <p>Example with output_power renamed to power on both outputs:</p>
+  <pre>SolarEdgeOptimizer,description=Panel\ 1.0.01,serialNumber=ABC-12 power=0,temperature=12,type="OPTIMIZER" 1798342800000000000</pre>
   <pre>[{
   "measurement": "SolarEdgeOptimizer",
-  "fields": {"power": 0, "temperature": 12},
-  "tags": {"itemType": "OPTIMIZER", "deviceName": "Optimizer 1.0.1",
-           "deviceId": "ABC-12", "identifier": "ABC"},
+  "fields": {"power": 0, "temperature": 12, "type": "OPTIMIZER"},
+  "tags": {"description": "Panel 1.0.01", "serialNumber": "ABC-12"},
   "timestamp": 1798342800000
 }]</pre>
   <p>For matching results, select the same parameters and Lifetime Energy options

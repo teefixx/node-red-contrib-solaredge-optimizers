@@ -13,6 +13,11 @@ export type DeviceInfo = Record<string, {
 
 export class DeviceInfoError extends Error {}
 
+export function selectedInfo(config: DeviceInfo | undefined, type: string, output: Output): Key[] {
+  return (config?.[type]?.[output] ?? ["description", "serialNumber", "type"])
+    .filter(key => key !== "serialNumber" || !["SITE", "STRING"].includes(type)) as Key[];
+}
+
 // Validate the final identities, not just the configured checkboxes. A device
 // may have no serial, and two different devices may have the same display name.
 export function deviceMapper(config: DeviceInfo = {}, output: Output) {
@@ -22,8 +27,7 @@ export function deviceMapper(config: DeviceInfo = {}, output: Output) {
   return (row: InfluxDbEntry) => {
     const { itemType } = row.tags;
     const settings = config[itemType];
-    const enabled = settings?.[output] ?? (influx
-      ? ["description", "serialNumber", "type"] : Object.keys(original));
+    const enabled = selectedInfo(config, itemType, output);
     const tags: Record<string, string> = {};
     const fields = { ...row.fields };
     const seen = new Set(Object.keys(fields));
@@ -38,7 +42,8 @@ export function deviceMapper(config: DeviceInfo = {}, output: Output) {
     for (const name of seen) register(name, "measurement");
     for (const key of Object.keys(original) as Key[]) {
       if (!enabled.includes(key)) continue;
-      const name = settings?.aliases?.[key]?.trim() || (influx ? key : original[key]);
+      // An absent alias preserves the 0.8.1 database schema. An explicit blank opts into the native name.
+      const name = (settings?.aliases?.[key] ?? key).trim() || original[key];
       if (/[\r\n]/.test(name) || ["time", "__proto__", "constructor", "prototype"].includes(name) || seen.has(name)) {
         fail("Invalid or duplicate name " + name);
       }
@@ -47,12 +52,12 @@ export function deviceMapper(config: DeviceInfo = {}, output: Output) {
       let value = row.tags[original[key]];
       if (value == null || !String(value).trim()) continue;
       value = String(value);
-      if (key === "serialNumber" && influx && (["SITE", "STRING"].includes(itemType) || value === "0")) continue;
-      if (influx && key === "description" && itemType === "OPTIMIZER") {
+      if (key === "serialNumber" && value.trim() === "0") continue;
+      if (key === "description" && itemType === "OPTIMIZER") {
         value = value.replace(/^Optimizer\s+/i, "Panel ")
           .replace(/(\d+\.\d+\.)(\d)$/, (_, prefix, digit) => prefix + "0" + digit);
       }
-      if (key === "type" && influx) fields[name] = value;
+      if (key === "type") fields[name] = value;
       else tags[name] = value;
       if (key !== "type" && value.trim() !== "0") identity.push([name, value]);
     }

@@ -14,7 +14,7 @@ test("custom names work independently of each output selection", () => {
     aliases:{description:"Position", type:"Kind", serialNumber:"Serial", identifier:"Device Key"}};
   assert.equal(line(options),'PV,Serial=ABC,Device\\ Key=ID-ABC power=0,Kind="INVERTER" 1000000000');
   assert.deepEqual(deviceMapper({INVERTER:options},"array")(point("ABC")).tags,
-    {Position:"Inverter 1",Kind:"INVERTER","Device Key":"ID-ABC"});
+    {Position:"Inverter 1","Device Key":"ID-ABC"});
   assert.equal(line({influx:["description"]}),"PV,description=Inverter\\ 1 power=0 1000000000");
 });
 test("no identifying tag, unavailable serial and duplicate output names are rejected",()=>{
@@ -58,4 +58,23 @@ test("an unsafe InfluxDB configuration warns and leaves the valid array availabl
   assert.equal(output[1].payload.length,2);
   assert.equal(status.fill,"yellow");
   assert.match(warning,/Duplicate device tags/);
+});
+
+test("all six types share database aliases, tag eligibility and normalized values", () => {
+  for (const type of ["SITE","STRING","INVERTER","METER","BATTERY","OPTIMIZER"]) {
+    const row = point("ABC","Optimizer 1.0.1");
+    row.tags.itemType = type;
+    for (const aliases of [undefined, {type:"",description:"",serialNumber:""}, {type:"Kind",description:"Name",serialNumber:"Serial"}]) {
+      const config = {[type]:{aliases}};
+      const db = deviceMapper(config,"influx")(row);
+      const array = deviceMapper(config,"array")(row);
+      assert.deepEqual(array, db);
+      assert.equal(array.fields[aliases ? aliases.type || "itemType" : "type"],type);
+      assert.equal(array.tags[aliases ? aliases.description || "deviceName" : "description"],
+        type === "OPTIMIZER" ? "Panel 1.0.01" : "Optimizer 1.0.1");
+      assert.equal(array.tags[aliases ? aliases.serialNumber || "deviceId" : "serialNumber"],
+        ["SITE","STRING"].includes(type) ? undefined : "ABC");
+      assert.equal(array.tags.identifier,undefined);
+    }
+  }
 });
