@@ -1,15 +1,11 @@
 import {
   ITEM_TYPES,
-  ItemType,
 } from "../../solaredge-diagram-scraper-service/models/parameters";
 
 export { ITEM_TYPES };
 
 // Metrics for SolarEdge's newer /services/cni/ui-api/.../generate-chart
-// endpoint (the one behind their "Custom Analysis" page). This is a
-// different catalog from the legacy diagram-page parameters, not a rename -
-// see LEGACY_PARAMETER_ALIASES below for which old names have a verified
-// equivalent here.
+// endpoint used by Custom Analysis.
 
 // SITE metrics come from the "exported_imported_energy" calculation
 // category - the only category of the (much larger) site calculation
@@ -165,60 +161,6 @@ export type AnyParameter =
   | OptimizerParameter
   | MeterParameter
   | BatteryParameter;
-
-// Maps the legacy diagram-page parameter names to their verified equivalent
-// in this catalog - lets a flow migrating from solaredge-diagram-data-scraper
-// keep its old InfluxDB field names via the "Legacy Parameter Names" option.
-// Verified empirically by comparing old- and new-endpoint values for the
-// same device/timestamp side by side; parameters with no confirmed
-// equivalent (e.g. AC_CONSUMPTION_*, the site-level *_POWER fields,
-// KWH_KWP_RATIO, battery CHARGE_POWER/DISCHARGE_POWER whose sign convention
-// couldn't be confirmed) are intentionally left out rather than guessed.
-export const LEGACY_PARAMETER_ALIASES: Partial<Record<ItemType, Record<string, string>>> = {
-  SITE: {
-    PRODUCTION_ENERGY: "produced_energy",
-    IMPORT_ENERGY: "imported_energy",
-    EXPORT_ENERGY: "exported_energy",
-  },
-  INVERTER: {
-    AC_PRODUCTION_POWER: "active_power",
-    AC_PRODUCTION_ENERGY: "positive_ac_energy_since_last_telemetry",
-    DC_VOLTAGE: "dc_voltage",
-    AC_VOLTAGE_L1: "ac_voltage_l1",
-    AC_VOLTAGE_L2: "ac_voltage_l2",
-    AC_VOLTAGE_L3: "ac_voltage_l3",
-    AC_CURRENT_L1: "ac_current_l1",
-    AC_CURRENT_L2: "ac_current_l2",
-    AC_CURRENT_L3: "ac_current_l3",
-    AC_FREQUENCY_L1: "ac_frequency_l1",
-    AC_FREQUENCY_L2: "ac_frequency_l2",
-    AC_FREQUENCY_L3: "ac_frequency_l3",
-  },
-  STRING: {
-    PRODUCTION_ENERGY: "energy",
-    PRODUCTION_POWER: "power",
-  },
-  OPTIMIZER: {
-    PRODUCTION_POWER: "output_power",
-    PRODUCTION_ENERGY: "energy_since_last_telem",
-    OPTIMIZER_OUTPUT_VOLTAGE: "output_voltage",
-    MODULE_OUTPUT_VOLTAGE: "panel_voltage",
-    MODULE_CURRENT: "panel_current",
-  },
-  METER: {
-    IMPORT_POWER: "negative_active_power_total",
-    EXPORT_POWER: "positive_active_power_total",
-    IMPORT_ENERGY: "negative_active_energy_since_last_telemetry",
-    EXPORT_ENERGY: "positive_active_energy_since_last_telemetry",
-    PRODUCTION_POWER: "active_power_total",
-    PRODUCTION_ENERGY: "positive_active_energy_since_last_telemetry",
-  },
-  BATTERY: {
-    STATE_OF_ENERGY: "state_of_energy",
-    CHARGE_ENERGY: "charged_energy_delta",
-    DISCHARGE_ENERGY: "discharged_energy_delta",
-  },
-};
 
 export const MEASUREMENT_GRANULARITIES = [
   "FIVE_MINUTES",

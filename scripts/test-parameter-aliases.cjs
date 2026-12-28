@@ -46,9 +46,17 @@ test("reject collisions before sending chart request", async () => {
 test("SITE, METER and BATTERY aliases reach InfluxDB3", () => {
   for (const [type, key] of [["SITE","produced_energy"], ["METER","active_power_total"], ["BATTERY","power"]]) {
     const service = new Service("1", "", "", true, { [type]: { [key]: "Custom" } });
-    const row = { ...request(type, key), measurementType: service.outputName(type, key, false),
+    const row = { ...request(type, key), measurementType: service.outputName(type, key),
       measurements: [{ time: "2026-01-01T00:00:00Z", measurement: 0 }] };
     const output = InfluxDbUtils.formatMeasurementsForInfluxDb3([row], "PV");
     assert.ok(output.payload.includes('Custom=0,type="' + type + '"'));
   }
+});
+
+test("use the native name unless a custom name is supplied", () => {
+  const service = new Service("1", "", "");
+  assert.equal(service.outputName("INVERTER", "active_power"), "active_power");
+  assert.equal(service.outputName("INVERTER", "active_power", {
+    INVERTER: { active_power: "Watts" }
+  }), "Watts");
 });

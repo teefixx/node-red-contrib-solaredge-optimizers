@@ -16,7 +16,6 @@ import {
   AnyParameter,
   BATTERY_PARAMETERS,
   INVERTER_PARAMETERS,
-  LEGACY_PARAMETER_ALIASES,
   MeasurementGranularity,
   METER_PARAMETERS,
   OPTIMIZER_PARAMETERS,
@@ -43,12 +42,7 @@ const COGNITO_CLIENT_ID = "ugfnsujd3384sshcjehaphlh3";
 
 /**
  * Fetches measurements from SolarEdge's newer "Custom Analysis" API
- * (/services/cni/ui-api/.../generate-chart), which - unlike the legacy
- * /services/charts/.../devices-measurements endpoint used by
- * SolarEdgeDiagramScraperService - supports a configurable resolution
- * (5 minutes / 15 minutes / 1 hour / 1 day). The trade-off is a completely
- * different metric-naming scheme; see models/parameters.ts for the verified
- * mapping between the old and new names.
+ * (/services/cni/ui-api/.../generate-chart) with configurable resolution.
  */
 export class SolarEdgeCustomAnalysisScraperService {
   private siteId: string;
@@ -159,10 +153,6 @@ export class SolarEdgeCustomAnalysisScraperService {
     BATTERY: new Set(BATTERY_PARAMETERS),
   };
 
-  // "Legacy Parameter Names" lets a flow migrating from
-  // solaredge-diagram-data-scraper keep using its old parameter selections
-  // and old InfluxDB field names - old names are translated to the real
-  // metric on the way in, and (when enabled) translated back on the way out.
   createMeasurementRequestData(
     items: TreeItem[],
     measurementTypes: { key: ItemType; parameters: AnyParameter[] }[],
@@ -177,21 +167,18 @@ export class SolarEdgeCustomAnalysisScraperService {
         const itemType = item.itemId.itemType;
         const validParameters =
           SolarEdgeCustomAnalysisScraperService.VALID_PARAMETERS[itemType];
-        const legacyAliases = LEGACY_PARAMETER_ALIASES[itemType] || {};
         const requested = measurementTypes[index].parameters;
         const unknown: string[] = [];
         currentMeasurementTypes = requested
           .map((p) => {
             if (validParameters.has(p)) return p;
-            const aliased = legacyAliases[p];
-            if (aliased) return aliased as AnyParameter;
             unknown.push(p);
             return null;
           })
           .filter((p): p is AnyParameter => p !== null);
         if (unknown.length > 0) {
           console.warn(
-            `Ignoring unknown ${itemType} parameter(s): ${unknown.join(", ")} - these names don't match this catalog and have no known legacy equivalent.`,
+            `Ignoring unknown ${itemType} parameter(s): ${unknown.join(", ")} - these names don't match this catalog.`,
           );
         }
       } else {
@@ -251,21 +238,6 @@ export class SolarEdgeCustomAnalysisScraperService {
     BATTERY: "STORAGE",
   };
 
-  // Reverse of LEGACY_PARAMETER_ALIASES (new metric name -> old parameter
-  // name).
-  private static readonly LEGACY_PARAMETER_NAME_BY_METRIC: Partial<
-    Record<ItemType, Record<string, string>>
-  > = Object.fromEntries(
-    Object.entries(LEGACY_PARAMETER_ALIASES).map(([itemType, aliases]) => [
-      itemType,
-      Object.fromEntries(
-        Object.entries(aliases as Record<string, string>).map(
-          ([oldName, newName]) => [newName, oldName],
-        ),
-      ),
-    ]),
-  );
-
   // generate-chart rejects ranges above a per-metric limit (e.g. 32 days for
   // inverter active power, 14 days for optimizer data at hourly or finer
   // resolution), so longer ranges are fetched in chunks of this many days.
@@ -280,7 +252,6 @@ export class SolarEdgeCustomAnalysisScraperService {
   async getMeasurements(
     requestedMeasurements: MeasurementRequestData,
     granularity: MeasurementGranularity = "FIVE_MINUTES",
-    useLegacyParameterNames: boolean = false,
     startDate?: string,
     endDate?: string,
     queryHours?: number,
@@ -301,7 +272,7 @@ export class SolarEdgeCustomAnalysisScraperService {
       }
       const until = Math.floor(Date.now() / interval) * interval;
       return this.getMeasurementsForRange(
-        requestedMeasurements, granularity, useLegacyParameterNames,
+        requestedMeasurements, granularity,
         new Date(until - queryHours * hour).toISOString(),
         new Date(until).toISOString(),
       );
@@ -333,7 +304,6 @@ export class SolarEdgeCustomAnalysisScraperService {
       const chunk = await this.getMeasurementsForRange(
         requestedMeasurements,
         granularity,
-        useLegacyParameterNames,
         new Date(chunkStart).toISOString(),
         new Date(chunkEnd + DAY_MS - 1).toISOString(),
       );
@@ -356,7 +326,7 @@ export class SolarEdgeCustomAnalysisScraperService {
     return merged;
   }
 
-  outputName(itemType: ItemType, metric: string, legacy: boolean, aliases = this.parameterAliases): string {
+  outputName(itemType: ItemType, metric: string, aliases = this.parameterAliases): string {
     if (["SITE", "INVERTER", "STRING", "OPTIMIZER", "METER", "BATTERY"].includes(itemType)) {
       const alias = aliases[itemType]?.[metric]?.trim();
       if (alias) {
@@ -367,15 +337,12 @@ export class SolarEdgeCustomAnalysisScraperService {
         return alias;
       }
     }
-    return (legacy && SolarEdgeCustomAnalysisScraperService.LEGACY_PARAMETER_NAME_BY_METRIC[
-      itemType
-    ]?.[metric]) || metric;
+    return metric;
   }
 
   private async getMeasurementsForRange(
     requestedMeasurements: MeasurementRequestData,
     granularity: MeasurementGranularity,
-    useLegacyParameterNames: boolean,
     from: string,
     to: string,
   ): Promise<Measurements> {
@@ -398,7 +365,7 @@ export class SolarEdgeCustomAnalysisScraperService {
 
       const names = new Map<string, string>();
       for (const parameter of request.measurementTypes) {
-        const name = this.outputName(itemType, parameter, useLegacyParameterNames);
+        const name = this.outputName(itemType, parameter);
         if (names.has(name) && names.get(name) !== parameter) {
           throw new Error(itemType + ": duplicate output name " + name);
         }
@@ -478,7 +445,7 @@ export class SolarEdgeCustomAnalysisScraperService {
       );
     }
 
-    return this.parseResponse(response.data, datasources, useLegacyParameterNames);
+    return this.parseResponse(response.data, datasources);
   }
 
   private parseResponse(
@@ -494,7 +461,6 @@ export class SolarEdgeCustomAnalysisScraperService {
     datasources: {
       group: { itemType: ItemType; requests: MeasurementRequest[] };
     }[],
-    useLegacyParameterNames: boolean,
   ): Measurements {
     const measurements: Measurements = [];
     let datasetIndex = 0;
@@ -530,7 +496,7 @@ export class SolarEdgeCustomAnalysisScraperService {
               connectedToInverter: request.device.connectedToInverter,
               uuid: request.device.uuid,
             },
-            measurementType: this.outputName(group.itemType, metric.uri, useLegacyParameterNames),
+            measurementType: this.outputName(group.itemType, metric.uri),
             unitType: metric.units || "",
             deviceName: request.deviceName,
             timeUnitType: "",

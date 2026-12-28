@@ -5,7 +5,7 @@ import { DateRangeUtils } from "../services/date-range-utils";
 import { SolarEdgeCustomAnalysisScraperService } from "../services/solaredge-custom-analysis-service/solaredge-custom-analysis-service";
 import { ItemType } from "../models";
 import {
-  AnyParameter, LEGACY_PARAMETER_ALIASES,
+  AnyParameter,
   MeasurementGranularity,
 } from "../services/solaredge-custom-analysis-service/models/parameters";
 import {
@@ -31,7 +31,6 @@ module.exports = function (RED: NodeAPI) {
     const arrayLifetime = oldArray ? !!config.collectLifetimeEnergy : !!config.arrayLifetimeEnergy;
     this.measurementGranularity =
       (config.measurementGranularity as MeasurementGranularity) || "FIVE_MINUTES";
-    this.useLegacyParameterNames = config.useLegacyParameterNames || false;
     this.influxDbMeasurement = config.influxDbMeasurement;
     this.selectedItemTypes = config.selectedItemTypes || [];
     this.selectedSiteParameters = config.selectedSiteParameters || [];
@@ -73,14 +72,14 @@ module.exports = function (RED: NodeAPI) {
             { key: "BATTERY", parameters: node.selectedBatteryParameters },
           ];
 
-          // Filter by native metric before applying aliases or legacy names.
+          // Filter by native metric before applying aliases.
           const routes = new Map<string, Map<string, string>>();
           function route(type: ItemType, fields: string[], array: boolean, lifetime: boolean) {
             const names = new Map<string, string>();
-            const native = fields.map(field => LEGACY_PARAMETER_ALIASES[type]?.[field] ?? field);
+            const native = [...fields];
             if (lifetime) native.push("LIFETIME_ENERGY");
             for (const field of new Set(native)) {
-              const name = scraper.outputName(type, field, array && node.useLegacyParameterNames, config.parameterAliases);
+              const name = scraper.outputName(type, field, config.parameterAliases);
               if ([...names.values()].includes(name)) throw new Error(type + ": duplicate output name " + name);
               names.set(field, name);
             }
@@ -118,7 +117,6 @@ module.exports = function (RED: NodeAPI) {
           const measurements: Measurements = await scraper.getMeasurements(
             measurementRequestData,
             node.measurementGranularity,
-            false,
             startDate,
             endDate,
             queryHours,

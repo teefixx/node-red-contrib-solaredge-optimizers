@@ -88,3 +88,5 @@ node.selectedOptimizerParameters = ["temperature"];
 open();
 assert.equal($("#tfx-param-tab-optimizer [data-id]:checked").length, 0);
 assert.equal($("#tfx-param-tab-optimizer [data-array=temperature]:checked").length, 1);
+assert.equal("useLegacyParameterNames" in definition.defaults, false);
+assert.equal($("#node-input-useLegacyParameterNames").length, 0);

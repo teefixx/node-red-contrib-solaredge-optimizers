@@ -51,7 +51,6 @@ export interface SolarEdgeCustomAnalysisScraperConfig extends NodeDef {
   arrayLifetimeEnergy?: boolean;
   parameterAliases?: Record<string, Record<string, string>>;
   measurementGranularity?: MeasurementGranularity;
-  useLegacyParameterNames?: boolean;
   formatForInfluxDb: boolean;
   influxDbMeasurement: string;
   selectedItemTypes?: ItemType[];

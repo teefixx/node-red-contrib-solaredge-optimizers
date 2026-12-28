@@ -37,7 +37,6 @@
       timeZoneSettings: { value: "UTC" },
       queryHours: { value: "1", required: true },
       measurementGranularity: { value: "FIVE_MINUTES" },
-      useLegacyParameterNames: { value: false },
       collectLifetimeEnergy: { value: false },
       formatForInfluxDb: { value: true }, // Read pre-0.8 configurations.
       arrayParameters: { value: null },
@@ -452,12 +451,6 @@
     </select>
   </div>
   <div class="se-form-row">
-    <label for="node-input-useLegacyParameterNames">
-      Legacy Parameter Names
-    </label>
-    <input type="checkbox" id="node-input-useLegacyParameterNames" />
-  </div>
-  <div class="se-form-row">
     <label>Lifetime Energy</label>
     <label style="width:auto;min-width:0"><input type="checkbox" id="node-input-collectLifetimeEnergy" style="width:auto" /> InfluxDB</label>
     <label style="width:auto;min-width:0"><input type="checkbox" id="node-input-arrayLifetimeEnergy" style="width:auto" /> Array</label>
@@ -529,8 +522,8 @@
   Alternative names affect output only. For example, enter <code>PanelW</code>
   next to <code>output_power</code> to export it as <code>PanelW</code>.
   Use unique names within each type. Avoid time, type, description and serialNumber.</p>
-  <p>Leave the box empty for the original name. Legacy Parameter Names maps supported
-  raw metrics to older names unless an alternative is set. InfluxDB3 ignores legacy names.
+  <p>Leave the alternative name empty to use the original SolarEdge parameter name.
+  A custom name applies to both outputs.
   The two Lifetime Energy boxes route current totals from supported devices independently.</p>
   <h3>Time range</h3>
   <p>Query range covers the last 1–23 hours or 1–14 days, ending at the latest

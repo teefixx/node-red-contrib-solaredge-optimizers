@@ -14,7 +14,7 @@ test("rolling UTC windows, backfill, and node status", async (t) => {
   });
   const service = Object.create(proto);
   const query = (hours, resolution = "FIVE_MINUTES", start, end) =>
-    service.getMeasurements([{}], resolution, false, start, end, hours);
+    service.getMeasurements([{}], resolution, start, end, hours);
 
   await query(1);
   assert.deepEqual(calls.pop(), ["2026-12-26T23:15:00.000Z", "2026-12-27T00:15:00.000Z"]);

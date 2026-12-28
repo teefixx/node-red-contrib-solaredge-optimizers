@@ -51,9 +51,9 @@ test("independent outputs share one native request and preserve zero values", as
   assert.equal(arr.debug, undefined);
   assert.equal((await run({selectedOptimizerParameters:["temperature"]}))[1], null);
   assert.equal((await run({arrayParameters:{OPTIMIZER:["temperature"]}}))[0], null);
-  const legacy = await run({formatForInfluxDb:false, selectedOptimizerParameters:["temperature"]});
-  assert.equal(legacy[0], null);
-  assert.equal(legacy[1].payload[0].measurementType,"temperature");
+  const oldArray = await run({formatForInfluxDb:false, selectedOptimizerParameters:["temperature"]});
+  assert.equal(oldArray[0], null);
+  assert.equal(oldArray[1].payload[0].measurementType,"temperature");
   const lifetime = await run({arrayLifetimeEnergy:true});
   assert.equal(lifetime[0], null);
   assert.equal(lifetime[1].payload[0].measurementType,"LIFETIME_ENERGY");
