@@ -55,3 +55,29 @@ test("keep native names for additional selected inverter parameters", () => {
   assert.equal(result.payload.split("ABC ")[1].split(" ")[0],
     'power=0,active_power=1,ac_voltage_l1=2,energy_since_last_telemetry=3,type="INVERTER"');
 });
+
+test("shared rows preserve string types, quotes, backslashes, device metadata and zero", () => {
+  const values = {power:0, status:'on "AC" \\ ready', code:"0012"};
+  const input = Object.entries(values).map(([k,v])=>record("INVERTER","Inverter 1","ABC-12",k,v));
+  for (const invalid of [null, undefined, NaN, Infinity, -Infinity, "", "  ", "bad\nline"]) {
+    input.push(record("INVERTER","Inverter 1","ABC-12","bad",invalid));
+  }
+  input.push({...record("STRING","String 1","0","power",0),measurements:[{time:"invalid",measurement:10}]});
+  const rows = InfluxDbUtils.groupMeasurements(input,"SolarEdgeOptimizer");
+  assert.deepEqual(rows,[{measurement:"SolarEdgeOptimizer",fields:values,
+    tags:{itemType:"INVERTER",deviceName:"Inverter 1",deviceId:"ABC-12",identifier:"NEVER_USE"},
+    timestamp:1798342800000}]);
+  assert.equal(InfluxDbUtils.toLineProtocol(rows).payload,
+    'SolarEdgeOptimizer,description=Inverter\\ 1,serialNumber=ABC-12 power=0,status="on \\"AC\\" \\\\ ready",code="0012",type="INVERTER" 1798342800000000000');
+});
+test("distinct devices and timestamps stay separate on both outputs",()=>{
+  const input = ["SITE","INVERTER","STRING","OPTIMIZER","METER","BATTERY"].map(t=>record(t,t,"0","power",1));
+  input[2].measurements.push({time:"2026-01-01T11:00:00+01:00", measurement:2});
+  const rows = InfluxDbUtils.groupMeasurements(input,"solar");
+  assert.equal(rows.length,7);
+  const lines=InfluxDbUtils.toLineProtocol(rows).payload.split("\n");
+  assert.equal(lines.length,7);
+  rows.forEach(({tags,fields,timestamp},i)=>{
+    assert.equal(lines[i], 'solar,description='+tags.deviceName+' power='+fields.power+',type="'+tags.itemType+'" '+BigInt(timestamp)*1000000n);
+  });
+});

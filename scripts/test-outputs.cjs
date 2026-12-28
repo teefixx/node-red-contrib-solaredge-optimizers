@@ -45,16 +45,32 @@ test("independent outputs share one native request and preserve zero values", as
   assert.deepEqual(requested, ["output_power","output_voltage","temperature"]);
   assert.match(db.payload, /power=0,output_voltage=0,type=/);
   assert.doesNotMatch(db.payload, /temperature/);
-  assert.deepEqual(arr.payload.map(r => r.measurementType), ["power","temperature"]);
-  assert.equal(arr.payload[0].measurements[0].measurement, 0);
+  assert.deepEqual(arr.payload, [{
+    measurement:"SolarEdgeOptimizer", fields:{power:0,temperature:0},
+    tags:{itemType:"OPTIMIZER",deviceName:"Optimizer 1.0.1",deviceId:"abc"},
+    timestamp:Date.parse("2026-01-01T00:00:00Z")
+  }]);
   assert.equal(arr.topic, "test");
   assert.equal(arr.debug, undefined);
   assert.equal((await run({selectedOptimizerParameters:["temperature"]}))[1], null);
   assert.equal((await run({arrayParameters:{OPTIMIZER:["temperature"]}}))[0], null);
   const oldArray = await run({formatForInfluxDb:false, selectedOptimizerParameters:["temperature"]});
   assert.equal(oldArray[0], null);
-  assert.equal(oldArray[1].payload[0].measurementType,"temperature");
+  assert.deepEqual(oldArray[1].payload[0].fields,{temperature:0});
   const lifetime = await run({arrayLifetimeEnergy:true});
   assert.equal(lifetime[0], null);
-  assert.equal(lifetime[1].payload[0].measurementType,"LIFETIME_ENERGY");
+  assert.deepEqual(lifetime[1].payload[0].fields,{LIFETIME_ENERGY:0});
+  const options = {
+    selectedOptimizerParameters:["output_power","temperature"],
+    arrayParameters:{OPTIMIZER:["temperature","output_power"]},
+    parameterAliases:{OPTIMIZER:{output_power:"power"}}
+  };
+  const [line, batch] = await run(options);
+  assert.deepEqual(batch.payload, arr.payload);
+  assert.equal(line.payload, 'SolarEdgeOptimizer,description=Panel\\ 1.0.01,serialNumber=abc power=0,temperature=0,type="OPTIMIZER" 1767225600000000000');
+  t.mock.method(proto, "getMeasurements", async () => [{
+    ...record("temperature"),
+    measurements:[{time:"2026-01-01T00:00:00Z",measurement:null}]
+  }]);
+  assert.equal(await run(options), undefined);
 });

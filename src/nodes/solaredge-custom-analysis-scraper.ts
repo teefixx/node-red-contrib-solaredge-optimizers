@@ -132,24 +132,23 @@ module.exports = function (RED: NodeAPI) {
               );
             measurements.push(...lifetimeEnergyMeasurements);
           }
-          // convert time to ISO string if UTC is selected
-          if (node.timeZoneSettings === "UTC") {
-            measurements.forEach((m) => {
-              m.measurements.forEach((record) => {
-                record.time = new Date(record.time).toISOString();
-              });
-            });
-          }
-          // format for InfluxDB if selected
-          function select(array: boolean): Measurements {
-            return measurements.flatMap(record => {
+          // Filter by native metric and apply the configured name before grouping.
+          const table = node.influxDbMeasurement || "optimizers";
+          function select(array: boolean) {
+            const selected = measurements.flatMap(record => {
               const name = routes.get(record.device.itemType + ":" + array)?.get(record.measurementType);
               return name ? [{ ...record, measurementType: name }] : [];
             });
+            return InfluxDbUtils.groupMeasurements(selected, table);
           }
+          const sameSelection = node.selectedItemTypes.every((type: ItemType) => {
+            const db = routes.get(type + ":false")!;
+            const arr = routes.get(type + ":true")!;
+            return db.size === arr.size && [...db].every(([key, name]) => arr.get(key) === name);
+          });
           const db = select(false);
-          const array = select(true);
-          const lp = db.length ? InfluxDbUtils.formatMeasurementsForInfluxDb3(db, node.influxDbMeasurement) : null;
+          const array = sameSelection ? db : select(true);
+          const lp = db.length ? InfluxDbUtils.toLineProtocol(db) : null;
           const first = lp?.debug.output ? { ...msg, ...lp } : null;
           const second = array.length ? { ...msg, payload: array } : null;
           if (!first && !second) {

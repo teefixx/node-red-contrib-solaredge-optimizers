@@ -3,7 +3,7 @@
  */
 export interface Measurement {
   time: string; // ISO 8601 timestamp with timezone
-  measurement: number | null;
+  measurement: number | string | null;
 }
 
 /**

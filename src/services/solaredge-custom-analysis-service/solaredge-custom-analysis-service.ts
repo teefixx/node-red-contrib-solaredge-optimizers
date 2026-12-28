@@ -456,7 +456,7 @@ export class SolarEdgeCustomAnalysisScraperService {
           metrics: { uri: string; units?: string }[];
         }[];
       };
-      data: [string, ...(number | null)[]][][];
+      data: [string, ...(number | string | null)[]][][];
     },
     datasources: {
       group: { itemType: ItemType; requests: MeasurementRequest[] };
@@ -502,7 +502,7 @@ export class SolarEdgeCustomAnalysisScraperService {
             timeUnitType: "",
             measurements: points.map((point) => ({
               time: point[0],
-              measurement: (point[columnIndex] as number | null) ?? null,
+              measurement: point[columnIndex] ?? null,
             })),
           });
         });

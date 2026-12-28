@@ -62,7 +62,7 @@
     },
     inputs: 1,
     outputs: 2,
-    outputLabels: ["InfluxDB 3 Line Protocol", "Array of measurements"],
+    outputLabels: ["InfluxDB 3 Line Protocol", "Array of device and timestamp records"],
     icon: "font-awesome/fa-sun-o",
     label: function () {
       return this.name || "solaredge-custom-analysis-scraper-tfx";
@@ -529,7 +529,7 @@
   <p>Query range covers the last 1–23 hours or 1–14 days, ending at the latest
   UTC interval boundary. Measurement Interval controls resolution, not polling.
   Use Inject or a scheduler for repeated requests. Daily resolution requires at least one day.
-  Time Zone Settings controls raw time formatting.</p>
+  Both outputs use Unix timestamps for the same instant, regardless of display time zone.</p>
   <p>Optional <code>msg.startDate</code> and <code>msg.endDate</code> override the range.
   Use inclusive UTC dates in YYYY-MM-DD format. A start alone runs through today.
   An end alone selects that day.</p>
@@ -540,10 +540,28 @@
   writer without an array converter. <code>msg.source</code> is Optimizers.
   <code>msg.debug</code> contains input and output counts and up to three sample lines.</p>
   <h3>Output 2 — Array</h3>
-  <p>One message contains an array of objects in <code>msg.payload</code>.
-  Each object includes device, deviceName, measurementType, unitType, timeUnitType and
-  measurements (an array of time and measurement pairs). For example, read the first
-  sample with <code>msg.payload[0].measurements[0].measurement</code>.</p>
+  <p>Since 0.8.1, <code>msg.payload</code> is an array with one object per device
+  and timestamp. Each object has <code>measurement</code> (the configured table),
+  <code>fields</code> (selected values), <code>tags</code> (itemType, deviceName,
+  deviceId and identifier when available) and <code>timestamp</code> in Unix milliseconds.</p>
+  <pre>[{
+  "measurement": "SolarEdgeOptimizer",
+  "fields": {"power": 0, "temperature": 12},
+  "tags": {"itemType": "OPTIMIZER", "deviceName": "Optimizer 1.0.1",
+           "deviceId": "ABC-12", "identifier": "ABC"},
+  "timestamp": 1798342800000
+}]</pre>
+  <p>For matching results, select the same parameters and Lifetime Energy options
+  in both columns. Both outputs use the same samples and alternative field names.
+  Zero and single-line text are retained. Missing, blank, non-finite and multiline
+  values and invalid timestamps are skipped. A record needs at least one valid field.</p>
+  <p>Output 1 maps itemType to type, deviceName to description and deviceId to
+  serialNumber. Optimizer 1.0.1 becomes Panel 1.0.01. SITE and STRING omit serialNumber.
+  The original identifier stays on output 2. A string such as "123" remains text.
+  Ensure that field types match your InfluxDB schema.</p>
+  <p>Upgrading from 0.8.0: replace per-metric measurements loops with a loop over
+  <code>msg.payload</code>. Read each value from <code>row.fields</code> and the
+  device from <code>row.tags</code>. Aliases are already applied.</p>
   <p>Upgrading from 0.7.x: existing InfluxDB selections stay on output 1.
   If raw mode was enabled, move its wire to output 2 before deploying.</p>
   <p>No parameters selected means no request. InfluxDB3 sends no message if no valid

@@ -9,7 +9,7 @@ This is a node for Node-RED to scrape optimizer data from your SolarEdge cloud. 
 Build the archive with `npm ci` and `npm pack` in the source directory. Copy it to your Node-RED user directory and run the following command there.
 
 ```
-npm install ./node-red-contrib-solaredge-optimizers-tfx-0.8.0.tgz
+npm install ./node-red-contrib-solaredge-optimizers-tfx-0.8.1.tgz
 ```
 
 ## Outputs
@@ -17,7 +17,15 @@ npm install ./node-red-contrib-solaredge-optimizers-tfx-0.8.0.tgz
 Choose InfluxDB and Array independently for every parameter. Select both to share the same request. The header checkboxes select all parameters in one column. Lifetime Energy has its own pair of checkboxes.
 
 1. InfluxDB 3 Line Protocol in `msg.payload`.
-2. An array of measurement objects in `msg.payload`, each with device metadata, measurementType, unitType, timeUnitType and a measurements array of timestamped samples.
+2. An array of original-style records in `msg.payload`, grouped by device and Unix timestamp in milliseconds.
+
+**Migration from 0.8.0:** Output 2 now returns rows instead of per-metric time series. Use `row.fields.power`, `row.tags.deviceName` and `row.timestamp` when iterating over the payload.
+
+```json
+[{"measurement":"SolarEdgeOptimizer","fields":{"power":0},"tags":{"itemType":"INVERTER","deviceName":"Inverter 1","deviceId":"ABC-12","identifier":"ABC"},"timestamp":1798342800000}]
+```
+
+With matching selections (including Lifetime Energy), both outputs use the same rows. Field aliases apply to both. Output 1 converts milliseconds to nanoseconds, maps itemType to type and deviceName to description, and uses eligible device IDs as serialNumber. Output 2 retains the original device name and identifier. Both keep finite numbers, including zero, and nonblank single-line strings. Numeric strings remain strings. Use consistent field types in InfluxDB. Missing values, invalid timestamps, non-finite numbers and multiline strings are skipped. Rows without valid fields are omitted.
 
 Empty outputs remain silent. InfluxDB wiring stays on port 1. When upgrading from raw mode in 0.7.x, move the existing wire to port 2 before deploying. Request errors go to Catch.
 
