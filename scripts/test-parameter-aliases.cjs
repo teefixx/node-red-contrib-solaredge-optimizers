@@ -42,3 +42,13 @@ test("reject collisions before sending chart request", async () => {
       /duplicate output name|invalid parameter name/);
   }
 });
+
+test("SITE, METER and BATTERY aliases reach InfluxDB3", () => {
+  for (const [type, key] of [["SITE","produced_energy"], ["METER","active_power_total"], ["BATTERY","power"]]) {
+    const service = new Service("1", "", "", true, { [type]: { [key]: "Custom" } });
+    const row = { ...request(type, key), measurementType: service.outputName(type, key, false),
+      measurements: [{ time: "2026-01-01T00:00:00Z", measurement: 0 }] };
+    const output = InfluxDbUtils.formatMeasurementsForInfluxDb3([row], "PV");
+    assert.ok(output.payload.includes('Custom=0,type="' + type + '"'));
+  }
+});

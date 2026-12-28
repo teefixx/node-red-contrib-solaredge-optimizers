@@ -42,7 +42,7 @@ test("rolling UTC windows, backfill, and node status", async (t) => {
   t.mock.method(proto, "getTree", async () => ({}));
   t.mock.method(proto, "extractItemsFromTreeByItemType", () => []);
   t.mock.method(proto, "createMeasurementRequestData", () => [{}]);
-  Node.call(node, { siteId: "1", selectedItemTypes: ["OPTIMIZER"] });
+  Node.call(node, { siteId: "1", selectedItemTypes: ["OPTIMIZER"], selectedOptimizerParameters: ["output_power"] });
   await input({}, () => {}, () => {});
   assert.equal(status.fill, "green");
   assert.match(status.text, /Success .*\d\d:\d\d:\d\d/);

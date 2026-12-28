@@ -294,10 +294,10 @@ export class SolarEdgeCustomAnalysisScraperService {
       if (!Number.isInteger(queryHours) || queryHours < 1 ||
           queryHours > 24 * SolarEdgeCustomAnalysisScraperService.MAX_DAYS_PER_REQUEST ||
           (queryHours > 23 && queryHours % 24 !== 0)) {
-        throw new Error("Abfrage Zeitraum: 1–23 Stunden oder 1–14 Tage auswählen");
+        throw new Error("Select a query range of 1–23 hours or 1–14 days");
       }
       if (queryHours * hour < interval) {
-        throw new Error("Für Tageswerte mindestens 1 Tag auswählen");
+        throw new Error("Select at least one day for daily measurements");
       }
       const until = Math.floor(Date.now() / interval) * interval;
       return this.getMeasurementsForRange(
@@ -357,7 +357,7 @@ export class SolarEdgeCustomAnalysisScraperService {
   }
 
   private outputName(itemType: ItemType, metric: string, legacy: boolean): string {
-    if (["INVERTER", "STRING", "OPTIMIZER"].includes(itemType)) {
+    if (["SITE", "INVERTER", "STRING", "OPTIMIZER", "METER", "BATTERY"].includes(itemType)) {
       const alias = this.parameterAliases[itemType]?.[metric]?.trim();
       if (alias) {
         if (/[\r\n]/.test(alias) ||

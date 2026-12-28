@@ -55,6 +55,18 @@ for (const type of defs.ITEM_TYPES) {
   const names = panel.find("input[data-id]").map(function () { return this.dataset.id; }).get();
   assert.deepEqual(names, Array.from(defs[type + "_PARAMETERS"]));
   assert.equal(panel.find(".se-parameter-alias[autocomplete=off]").length,
-    ["INVERTER", "STRING", "OPTIMIZER"].includes(type) ? names.length : 0);
+    names.length);
+  assert.equal(panel.find(".se-parameter-alias[placeholder]").length, 0);
+  panel.find(".se-parameter-alias").first().val(type + "_value");
+  panel.find("input[data-id]").first().prop("checked", true);
   console.log(type, names.length);
+}
+
+definition.oneditsave.call(node);
+open();
+for (const type of defs.ITEM_TYPES) {
+  select(type);
+  const panel = $("#tfx-param-tab-" + type.toLowerCase());
+  assert.equal(panel.find(".se-parameter-alias").first().val(), type + "_value");
+  assert.equal(panel.find("input[data-id]").first().prop("checked"), true);
 }

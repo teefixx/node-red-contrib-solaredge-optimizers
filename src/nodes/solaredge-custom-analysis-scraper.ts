@@ -21,7 +21,7 @@ module.exports = function (RED: NodeAPI) {
     RED.nodes.createNode(this, config);
 
     const queryHours = Number(config.queryHours ?? (config.measurementGranularity === "DAY" ? "24" : "1"));
-    const lastQuery = () => new Date().toLocaleString("de-AT", {
+    const lastQuery = () => new Date().toLocaleString("en-GB", {
       dateStyle: "short", timeStyle: "medium",
     });
     this.siteId = config.siteId;
@@ -58,8 +58,7 @@ module.exports = function (RED: NodeAPI) {
             node.formatForInfluxDb,
             config.parameterAliases,
           );
-          await scraper.login();
-          const tree = await scraper.getTree();
+
 
           // create measurement types
           const measurementTypes: {
@@ -74,9 +73,19 @@ module.exports = function (RED: NodeAPI) {
             { key: "BATTERY", parameters: node.selectedBatteryParameters },
           ];
 
+          if (!node.collectLifetimeEnergy && !measurementTypes.some(
+            ({ key, parameters }) => node.selectedItemTypes.includes(key) && parameters.length
+          )) {
+            node.status({ fill: "yellow", shape: "ring", text: "Select at least one parameter" });
+            done();
+            return;
+          }
+          await scraper.login();
+          const tree = await scraper.getTree();
+
           // create measurement request data for all selected item types and parameters
           const measurementRequestData: MeasurementRequestData = [];
-          node.selectedItemTypes.forEach(async (t: ItemType) => {
+          node.selectedItemTypes.forEach((t: ItemType) => {
             const currentItems = scraper.extractItemsFromTreeByItemType(t, tree);
             const currentRequestData = scraper.createMeasurementRequestData(
               currentItems,
@@ -122,7 +131,7 @@ module.exports = function (RED: NodeAPI) {
               );
             if (!influxFormattedMeasurements.debug.output) {
               node.status({ fill: "yellow", shape: "ring",
-                text: "0/" + influxFormattedMeasurements.debug.input + " Datensätze " + lastQuery() });
+                text: "0/" + influxFormattedMeasurements.debug.input + " records " + lastQuery() });
               done();
               return;
             }

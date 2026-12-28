@@ -23,7 +23,7 @@ test("no substitute serial numbers, unsupported types or empty points", () => {
   for (const id of ["0", "", undefined]) {
     assert.doesNotMatch(format(record("INVERTER", "A", id, "power", 1)).payload, /serialNumber/);
   }
-  assert.equal(format(record("SITE", "A", "1", "power", 1),
+  assert.equal(format(record("UNKNOWN", "A", "1", "power", 1),
     record("STRING", "B", "2", "power", Infinity),
     record("OPTIMIZER", "C", "3", "temperature", null)).debug.output, 0);
 });
@@ -47,6 +47,7 @@ test("empty InfluxDB3 result completes without sending a message", async (t) => 
   });
   assert.equal(completed, 1);
   assert.equal(status.fill, "yellow");
+  assert.equal(status.text, "Select at least one parameter");
 });
 test("keep native names for additional selected inverter parameters", () => {
   const keys = ["power", "active_power", "ac_voltage_l1", "energy_since_last_telemetry"];

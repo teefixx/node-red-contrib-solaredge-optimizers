@@ -18,7 +18,7 @@ export class InfluxDbUtils {
     const lines: string[] = [];
     for (const point of points) {
       const { itemType, deviceName, deviceId } = point.tags;
-      if (!["INVERTER", "STRING", "OPTIMIZER"].includes(itemType)) continue;
+      if (!["SITE", "INVERTER", "STRING", "OPTIMIZER", "METER", "BATTERY"].includes(itemType)) continue;
       if (!Number.isSafeInteger(point.timestamp)) continue;
 
       const fields: string[] = [];
@@ -37,7 +37,7 @@ export class InfluxDbUtils {
           : deviceName;
         line += ",description=" + escapeName(description);
       }
-      if (itemType !== "STRING" && deviceId && String(deviceId) !== "0") {
+      if (itemType !== "STRING" && itemType !== "SITE" && deviceId && String(deviceId) !== "0") {
         line += ",serialNumber=" + escapeName(String(deviceId));
       }
       const ns = BigInt(point.timestamp) * 1000000n;
