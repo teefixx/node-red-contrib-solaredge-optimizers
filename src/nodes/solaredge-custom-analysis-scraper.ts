@@ -132,22 +132,28 @@ module.exports = function (RED: NodeAPI) {
               );
             measurements.push(...lifetimeEnergyMeasurements);
           }
-          // Filter by native metric and apply the configured name before grouping.
+          // Validate and group the entire response once, before routing any fields.
           const table = node.influxDbMeasurement || "optimizers";
-          function select(array: boolean) {
-            const selected = measurements.flatMap(record => {
-              const name = routes.get(record.device.itemType + ":" + array)?.get(record.measurementType);
-              return name ? [{ ...record, measurementType: name }] : [];
+          const rows = InfluxDbUtils.groupMeasurements(measurements, table);
+          function project(array: boolean) {
+            return rows.flatMap(row => {
+              const names = routes.get(row.tags.itemType + ":" + array);
+              if (!names) return [];
+              const fields: typeof row.fields = {};
+              for (const [metric, value] of Object.entries(row.fields)) {
+                const name = names.get(metric);
+                if (name) fields[name] = value;
+              }
+              return Object.keys(fields).length ? [{ ...row, fields }] : [];
             });
-            return InfluxDbUtils.groupMeasurements(selected, table);
           }
           const sameSelection = node.selectedItemTypes.every((type: ItemType) => {
             const db = routes.get(type + ":false")!;
             const arr = routes.get(type + ":true")!;
             return db.size === arr.size && [...db].every(([key, name]) => arr.get(key) === name);
           });
-          const db = select(false);
-          const array = sameSelection ? db : select(true);
+          const db = project(false);
+          const array = sameSelection ? db : project(true);
           const lp = db.length ? InfluxDbUtils.toLineProtocol(db) : null;
           const first = lp?.debug.output ? { ...msg, ...lp } : null;
           const second = array.length ? { ...msg, payload: array } : null;

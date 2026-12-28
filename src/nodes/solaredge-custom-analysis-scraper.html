@@ -514,7 +514,8 @@
     deploy and trigger Inject. Choose a period with recorded data.</li>
     <li>Tick InfluxDB, Array, both or neither for each parameter. The checkboxes
     above each column select or clear that column for the current device type.
-    Both outputs share one set of requests. An empty output sends no message.</li>
+    The node validates and groups all samples once before routing the selected fields.
+    An empty output sends no message.</li>
   </ol>
   <h3>Measurements</h3>
   <p>Choose parameters separately for SITE, INVERTER, STRING, OPTIMIZER,

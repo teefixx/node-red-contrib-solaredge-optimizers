@@ -36,12 +36,17 @@ test("independent outputs share one native request and preserve zero values", as
   }
   assert.equal(await run({}), undefined);
   assert.equal(calls, 0);
+  const { InfluxDbUtils } = require("../dist/services/influxdb-utils.service");
+  const group = t.mock.method(InfluxDbUtils, "groupMeasurements");
   const [db, arr] = await run({
     selectedOptimizerParameters:["output_power","output_voltage"],
     arrayParameters:{OPTIMIZER:["output_power","temperature"]},
     parameterAliases:{OPTIMIZER:{output_power:"power"}}
   });
   assert.equal(calls, 1);
+  assert.equal(group.mock.callCount(), 1);
+  assert.deepEqual(group.mock.calls[0].result[0].fields,
+    {output_power:0,output_voltage:0,temperature:0});
   assert.deepEqual(requested, ["output_power","output_voltage","temperature"]);
   assert.match(db.payload, /power=0,output_voltage=0,type=/);
   assert.doesNotMatch(db.payload, /temperature/);
