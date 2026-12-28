@@ -1,6 +1,6 @@
 {
   "name": "node-red-contrib-solaredge-optimizers-tfx",
-  "version": "0.7.3",
+  "version": "0.8.0",
   "description": "SolarEdge Custom Analysis TFX for Node-RED with configurable output names and InfluxDB 3 Line Protocol",
   "main": "dist/nodes/solaredge-custom-analysis-scraper.js",
   "scripts": {

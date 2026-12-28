@@ -70,3 +70,21 @@ for (const type of defs.ITEM_TYPES) {
   assert.equal(panel.find(".se-parameter-alias").first().val(), type + "_value");
   assert.equal(panel.find("input[data-id]").first().prop("checked"), true);
 }
+
+assert.equal(definition.outputs, 2);
+assert.equal($("#tfx-param-tabs-content input[data-array]").length, 109);
+const opt = $("#tfx-param-tab-optimizer");
+opt.find('[data-all="data-array"]').trigger("click");
+assert.equal(opt.find("[data-array]:checked").length, 10);
+assert.equal(opt.find("[data-id]:checked").length, 1);
+opt.find('[data-array="temperature"]').trigger("click");
+definition.oneditsave.call(node);
+open();
+assert.equal($("#tfx-param-tab-optimizer [data-array]:checked").length, 9);
+assert.equal($("#tfx-param-tab-optimizer [data-id]:checked").length, 1);
+node.formatForInfluxDb = false;
+delete node.arrayParameters;
+node.selectedOptimizerParameters = ["temperature"];
+open();
+assert.equal($("#tfx-param-tab-optimizer [data-id]:checked").length, 0);
+assert.equal($("#tfx-param-tab-optimizer [data-array=temperature]:checked").length, 1);

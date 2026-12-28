@@ -39,7 +39,9 @@
       measurementGranularity: { value: "FIVE_MINUTES" },
       useLegacyParameterNames: { value: false },
       collectLifetimeEnergy: { value: false },
-      formatForInfluxDb: { value: true },
+      formatForInfluxDb: { value: true }, // Read pre-0.8 configurations.
+      arrayParameters: { value: null },
+      arrayLifetimeEnergy: { value: false },
       influxDbMeasurement: {
         value: "optimizers",
         validate: function (value) {
@@ -60,7 +62,8 @@
       password: { type: "password" },
     },
     inputs: 1,
-    outputs: 1,
+    outputs: 2,
+    outputLabels: ["InfluxDB 3 Line Protocol", "Array of measurements"],
     icon: "font-awesome/fa-sun-o",
     label: function () {
       return this.name || "solaredge-custom-analysis-scraper-tfx";
@@ -78,13 +81,13 @@
       updatePeriods();
       const self = this;
 
-      $("#node-input-formatForInfluxDb").change(function () {
-        if ($("#node-input-formatForInfluxDb").is(":checked")) {
-          $("#influxDbMeasurement-form-row").show();
-        } else {
-          $("#influxDbMeasurement-form-row").hide();
-        }
-      });
+      const oldArray = self.formatForInfluxDb === false && !self.arrayParameters;
+      if (oldArray) {
+        $("#node-input-arrayLifetimeEnergy").prop("checked", !!self.collectLifetimeEnergy);
+        $("#node-input-collectLifetimeEnergy").prop("checked", false);
+        $("<p>").text("Reconnect the previous array wire to output 2 before deploying.")
+          .insertBefore("#influxDbMeasurement-form-row");
+      }
 
       const tabs = $("#tfx-param-tabs");
       const panels = $("#tfx-param-tabs-content");
@@ -131,6 +134,7 @@
 
         // Function to update toggle state based on selections
         function updateToggleState() {
+          if (editable) return updateColumns();
           const allCheckboxes = $container.find(
             "input[type=checkbox][data-id]",
           );
@@ -167,9 +171,32 @@
         const deviceType = enumKey.replace(/_PARAMETERS$/, "");
         const editable = ["SITE", "INVERTER", "STRING", "OPTIMIZER", "METER", "BATTERY"].includes(deviceType);
         const aliases = self.parameterAliases?.[deviceType] || {};
+        const columns = "minmax(0, 3fr) 76px 55px minmax(0, 2fr)";
+        const layout = {display:"grid", "grid-template-columns":columns, gap:"6px", "align-items":"center"};
+        const arrayItems = oldArray ? selectedItems : self.arrayParameters?.[deviceType] || [];
         if (editable) {
-          $("<span>").text("Alternative name (optional)")
-            .css({float: "right", "font-size": "12px"}).appendTo($toggleRow);
+          $toggleRow.empty().css(layout);
+          $("<strong>").text("Parameter").appendTo($toggleRow);
+          for (const [name, attr] of [["InfluxDB","data-id"],["Array","data-array"]]) {
+            const label = $("<label>").css({width:"auto",textAlign:"center",margin:0}).appendTo($toggleRow);
+            const all = $("<input type='checkbox'>").css({width:"auto",margin:0})
+              .attr("aria-label",deviceType+" select all "+name).appendTo(label);
+            label.append("<br>", name);
+            all.on("change", () => {
+              $container.find("input["+attr+"]").prop("checked", all.prop("checked"));
+              updateColumns();
+            });
+            all.attr("data-all", attr);
+          }
+          $("<span>").text("Alternative name (optional)").appendTo($toggleRow);
+        }
+        function updateColumns() {
+          $toggleRow.find("[data-all]").each(function () {
+            const boxes = $container.find("input["+this.dataset.all+"]");
+            const count = boxes.filter(":checked").length;
+            this.checked = count > 0 && count === boxes.length;
+            this.indeterminate = count > 0 && count < boxes.length;
+          });
         }
         const $checkboxGrid = $("<div></div>").css({
           display: "grid",
@@ -192,15 +219,16 @@
             .find("input[type=checkbox]")
             .prop("checked", selectedItems.includes(item));
           if (editable) {
-            $row.css({
-              display: "grid", "grid-template-columns": "minmax(0, 3fr) minmax(0, 2fr)",
-              gap: "12px", "align-items": "center",
-            });
-            $row.find("label").css({
-              display: "flex", "align-items": "center", "overflow-wrap": "anywhere",
-              "white-space": "normal", "min-width": 0, margin: 0,
-            });
-            $row.find("input").css("flex-shrink", 0);
+            const db = $row.find("input").detach();
+            $row.empty().css(layout);
+            $("<label>").attr("for",checkboxId).text(item)
+              .css({width:"auto","overflow-wrap":"anywhere","white-space":"normal",margin:0}).appendTo($row);
+            const boxStyle = {width:"auto",margin:"0 auto"};
+            db.attr("aria-label",deviceType+" "+item+" InfluxDB").css(boxStyle)
+              .prop("checked", !oldArray && selectedItems.includes(item)).appendTo($row);
+            $("<input type='checkbox'>").attr({"data-array":item,"data-device":deviceType,
+              "aria-label":deviceType+" "+item+" Array"}).css(boxStyle)
+              .prop("checked",arrayItems.includes(item)).appendTo($row);
             $("<input>").attr({
               type: "text", class: "se-parameter-alias",
               "data-device": deviceType, "data-parameter": item,
@@ -304,6 +332,12 @@
         aliases[type][this.dataset.parameter] = name;
       });
       this.parameterAliases = aliases;
+      this.formatForInfluxDb = true;
+      const arrays = {};
+      $("#tfx-param-tabs-content input[data-array]:checked").each(function () {
+        (arrays[this.dataset.device] ||= []).push(this.dataset.array);
+      });
+      this.arrayParameters = arrays;
 
       // Reusable function to save selected checkboxes
       function saveSelectedCheckboxes(containerSelector) {
@@ -424,14 +458,9 @@
     <input type="checkbox" id="node-input-useLegacyParameterNames" />
   </div>
   <div class="se-form-row">
-    <label for="node-input-collectLifetimeEnergy">
-      Collect Lifetime Energy
-    </label>
-    <input type="checkbox" id="node-input-collectLifetimeEnergy" />
-  </div>
-  <div class="se-form-row">
-    <label for="node-input-formatForInfluxDb"> Format for InfluxDB3 </label>
-    <input type="checkbox" id="node-input-formatForInfluxDb" />
+    <label>Lifetime Energy</label>
+    <label style="width:auto;min-width:0"><input type="checkbox" id="node-input-collectLifetimeEnergy" style="width:auto" /> InfluxDB</label>
+    <label style="width:auto;min-width:0"><input type="checkbox" id="node-input-arrayLifetimeEnergy" style="width:auto" /> Array</label>
   </div>
   <div class="se-form-row" id="influxDbMeasurement-form-row">
     <label for="node-input-influxDbMeasurement"> InfluxDB Measurement </label>
@@ -488,8 +517,11 @@
     <li>Enter your SolarEdge username, password and site ID.</li>
     <li>Select INVERTER under Types. Open its tab and check <code>power</code>.
     Selecting a type alone does not request any measurements.</li>
-    <li>For a first test, disable Format for InfluxDB3, connect Inject and Debug,
-    deploy and trigger Inject. Use a period with recorded data.</li>
+    <li>For a first test, tick Array for power, attach Debug to the second output,
+    deploy and trigger Inject. Choose a period with recorded data.</li>
+    <li>Tick InfluxDB, Array, both or neither for each parameter. The checkboxes
+    above each column select or clear that column for the current device type.
+    Both outputs share one set of requests. An empty output sends no message.</li>
   </ol>
   <h3>Measurements</h3>
   <p>Choose parameters separately for SITE, INVERTER, STRING, OPTIMIZER,
@@ -499,7 +531,7 @@
   Use unique names within each type. Avoid time, type, description and serialNumber.</p>
   <p>Leave the box empty for the original name. Legacy Parameter Names maps supported
   raw metrics to older names unless an alternative is set. InfluxDB3 ignores legacy names.
-  Collect Lifetime Energy separately requests current totals for supported devices.</p>
+  The two Lifetime Energy boxes route current totals from supported devices independently.</p>
   <h3>Time range</h3>
   <p>Query range covers the last 1–23 hours or 1–14 days, ending at the latest
   UTC interval boundary. Measurement Interval controls resolution, not polling.
@@ -508,14 +540,19 @@
   <p>Optional <code>msg.startDate</code> and <code>msg.endDate</code> override the range.
   Use inclusive UTC dates in YYYY-MM-DD format. A start alone runs through today.
   An end alone selects that day.</p>
-  <h3>Output</h3>
-  <p>Raw mode returns an array in <code>msg.payload</code> with device details,
-  measurementType, units and timestamped samples.</p>
-  <p>Format for InfluxDB3 produces newline-separated Line Protocol with nanosecond timestamps.
+  <h3>Output 1 — InfluxDB</h3>
+  <p><code>msg.payload</code> contains newline-separated Line Protocol with nanosecond timestamps.
   Set InfluxDB Measurement to your table name. Tags include description and an optional
   serialNumber. The type field identifies the device class. Connect to a Line Protocol
   writer without an array converter. <code>msg.source</code> is Optimizers.
   <code>msg.debug</code> contains input and output counts and up to three sample lines.</p>
+  <h3>Output 2 — Array</h3>
+  <p>One message contains an array of objects in <code>msg.payload</code>.
+  Each object includes device, deviceName, measurementType, unitType, timeUnitType and
+  measurements (an array of time and measurement pairs). For example, read the first
+  sample with <code>msg.payload[0].measurements[0].measurement</code>.</p>
+  <p>Upgrading from 0.7.x: existing InfluxDB selections stay on output 1.
+  If raw mode was enabled, move its wire to output 2 before deploying.</p>
   <p>No parameters selected means no request. InfluxDB3 sends no message if no valid
   points are available. Check the status under the node and use Catch for request errors.</p>
 </script>

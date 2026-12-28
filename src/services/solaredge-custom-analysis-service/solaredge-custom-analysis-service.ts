@@ -356,9 +356,9 @@ export class SolarEdgeCustomAnalysisScraperService {
     return merged;
   }
 
-  private outputName(itemType: ItemType, metric: string, legacy: boolean): string {
+  outputName(itemType: ItemType, metric: string, legacy: boolean, aliases = this.parameterAliases): string {
     if (["SITE", "INVERTER", "STRING", "OPTIMIZER", "METER", "BATTERY"].includes(itemType)) {
-      const alias = this.parameterAliases[itemType]?.[metric]?.trim();
+      const alias = aliases[itemType]?.[metric]?.trim();
       if (alias) {
         if (/[\r\n]/.test(alias) ||
             ["time", "type", "description", "serialNumber", "__proto__"].includes(alias)) {

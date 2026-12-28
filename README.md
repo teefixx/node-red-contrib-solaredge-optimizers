@@ -9,8 +9,17 @@ This is a node for Node-RED to scrape optimizer data from your SolarEdge cloud. 
 Build the archive with `npm ci` and `npm pack` in the source directory. Copy it to your Node-RED user directory and run the following command there.
 
 ```
-npm install ./node-red-contrib-solaredge-optimizers-tfx-0.7.3.tgz
+npm install ./node-red-contrib-solaredge-optimizers-tfx-0.8.0.tgz
 ```
+
+## Outputs
+
+Choose InfluxDB and Array independently for every parameter. Select both to share the same request. The header checkboxes select all parameters in one column. Lifetime Energy has its own pair of checkboxes.
+
+1. InfluxDB 3 Line Protocol in `msg.payload`.
+2. An array of measurement objects in `msg.payload`, each with device metadata, measurementType, unitType, timeUnitType and a measurements array of timestamped samples.
+
+Empty outputs remain silent. InfluxDB wiring stays on port 1. When upgrading from raw mode in 0.7.x, move the existing wire to port 2 before deploying. Request errors go to Catch.
 
 ## Usage
 
@@ -26,7 +35,7 @@ Enter your SolarEdge username, password and site ID. Available options include t
 
 - **Measurement Interval**: Resolution of the returned time series - **5 minutes**, **15 minutes**, **1 hour** or **1 day**.
 - **Legacy Parameter Names**: Old `solaredge-diagram-data-scraper` parameter names (e.g. `AC_PRODUCTION_POWER`) are always accepted as input on this node too, so switching over doesn't require reselecting parameters you already had configured. By default, however, the raw *output* field names use this node's new names. Enable this option to have the output use the old names instead, for continuity with data already collected under those field names. Only parameters with a verified old-name equivalent are affected.
-- When Format for InfluxDB3 is enabled, msg.payload is a newline-separated Line Protocol string instead of the previous batch array. Each device and measurement time produces one line with a UTC Unix timestamp in nanoseconds. Use nanosecond precision and bypass any existing array converter. All six device types have optional output names beside the parameters. Leave a field blank for the original name (including output_power). Names must be unique within each device type. Aliases also apply to raw output, overriding any legacy mapping. API requests always use native names. This mode uses native metric names regardless of Legacy Parameter Names. Tags are description and optional serialNumber (device ID only, never for SITE or STRING). The type is a string field. Optimizer 1.0.1 becomes Panel 1.0.01. msg.source is Optimizers and msg.debug contains input, output and sample. No valid values means no message. With the option off, the raw measurements are unchanged.
+- On output 1, msg.payload is a newline-separated Line Protocol string instead of the previous batch array. Each device and measurement time produces one line with a UTC Unix timestamp in nanoseconds. Use nanosecond precision and bypass any existing array converter. All six device types have optional output names beside the parameters. Leave a field blank for the original name (including output_power). Names must be unique within each device type. Aliases also apply to raw output, overriding any legacy mapping. API requests always use native names. This mode uses native metric names regardless of Legacy Parameter Names. Tags are description and optional serialNumber (device ID only, never for SITE or STRING). The type is a string field. Optimizer 1.0.1 becomes Panel 1.0.01. msg.source is Optimizers and msg.debug contains input, output and sample. No valid values means no message.
 
 **Query range** selects 1–23 hours or 1–14 days. The default for new and existing flows without a selection is one hour, or one day for daily measurements. The window ends at the most recent UTC interval boundary. For example, at 12:02 UTC a one-hour query with five-minute measurements covers 11:00 up to 12:00 exclusive. The node status shows completion time in the Node-RED host time zone, including failed attempts. Explicit dates override the window. To fetch past data, e.g. to fill gaps after a database outage, set these optional properties on the incoming message:
 
