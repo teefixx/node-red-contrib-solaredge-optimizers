@@ -90,3 +90,32 @@ assert.equal($("#tfx-param-tab-optimizer [data-id]:checked").length, 0);
 assert.equal($("#tfx-param-tab-optimizer [data-array=temperature]:checked").length, 1);
 assert.equal("useLegacyParameterNames" in definition.defaults, false);
 assert.equal($("#node-input-useLegacyParameterNames").length, 0);
+
+assert.equal($("[data-info-type]").length, 6);
+assert.equal($("input[data-info-output]").length, 48);
+assert.equal($("input[data-info-alias]").length, 24);
+for (const type of defs.ITEM_TYPES) {
+  const section = $('[data-info-type="'+type+'"]');
+  const box = (output,key) => section.find('[data-info-output="'+output+'"][data-info-key="'+key+'"]');
+  assert.equal(box("influx","identifier").prop("checked"),false);
+  assert.equal(box("influx","serialNumber").prop("disabled"),["SITE","STRING"].includes(type));
+  for (const output of ["influx","array"]) {
+    for (const k of ["serialNumber","identifier","description"]) {
+      if (box(output,k).prop("checked")) box(output,k).trigger("click");
+    }
+    assert.equal(box(output,"description").prop("checked"),true);
+    assert.match(section.find("[role=alert]").text(), /identifying tag/);
+  }
+  box("influx","identifier").trigger("click");
+  box("influx","description").trigger("click");
+  section.find("[data-info-alias=description]").val("Location");
+}
+definition.oneditsave.call(node);
+open();
+for (const type of defs.ITEM_TYPES) {
+  const section = $('[data-info-type="'+type+'"]');
+  assert.equal(section.find("[data-info-alias=description]").val(),"Location");
+  assert.deepEqual(Array.from(node.deviceInfo[type].influx),["type","identifier"]);
+  assert.deepEqual(Array.from(node.deviceInfo[type].array),["description","type"]);
+  assert.equal(section.find("[data-info-output=influx][data-info-key=description]").prop("checked"),false);
+}

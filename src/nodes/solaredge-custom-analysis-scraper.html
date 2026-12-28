@@ -49,6 +49,7 @@
       },
       selectedItemTypes: { value: [] },
       parameterAliases: { value: {} },
+      deviceInfo: { value: {} },
       selectedSiteParameters: { value: [] },
       selectedInverterParameters: { value: [] },
       selectedStringParameters: { value: [] },
@@ -174,8 +175,53 @@
         const layout = {display:"grid", "grid-template-columns":columns, gap:"6px", "align-items":"center"};
         const arrayItems = oldArray ? selectedItems : self.arrayParameters?.[deviceType] || [];
         if (editable) {
+          const info = self.deviceInfo?.[deviceType] || {};
+          const allKeys = ["description", "serialNumber", "type", "identifier"];
+          const serialAvailable = !["SITE", "STRING"].includes(deviceType);
+          const section = $("<div>").attr("data-info-type", deviceType).insertBefore($toggleRow);
+          const header = $("<div>").css(layout).appendTo(section);
+          $("<strong>").text("Device Information").appendTo(header);
+          for (const title of ["InfluxDB", "Array", "Alternative name (optional)"]) {
+            $("<span>").text(title).css({textAlign:"center"}).appendTo(header);
+          }
+          for (const key of allKeys) {
+            const row = $("<div>").css({...layout, margin:"5px 0"}).appendTo(section);
+            $("<span>").text(key).appendTo(row);
+            for (const output of ["influx", "array"]) {
+              const unavailable = key === "serialNumber" && output === "influx" && !serialAvailable;
+              const selected = info[output]?.includes(key) ?? (output === "array" || key !== "identifier");
+              const label = deviceType+" "+key+" "+(output === "influx" ? "InfluxDB" : "Array");
+              $("<input type='checkbox'>").attr({
+                "data-info-output":output, "data-info-key":key, "aria-label":label,
+                title:unavailable ? "No serial number for this device type in InfluxDB" : label
+              }).css({width:"auto",margin:"0 auto"}).prop("disabled",unavailable)
+                .prop("checked",!unavailable && selected).appendTo(row);
+            }
+            $("<input type='text'>").attr({"data-info-alias":key, autocomplete:"off",
+              "aria-label":deviceType+" "+key+" – alternative name"})
+              .val(info.aliases?.[key] || "").css({width:"100%",minWidth:0}).appendTo(row);
+          }
+          const warning = $("<div role='alert'>").css({color:"var(--red-ui-text-color-error, #b44)",
+            margin:"6px 0"}).hide().appendTo(section);
+          function enforceIdentity(changed) {
+            let message = "";
+            for (const output of ["influx", "array"]) {
+              const boxes = section.find("input[data-info-output='"+output+"']")
+                .not("[data-info-key=type]").not(":disabled");
+              if (!boxes.filter(":checked").length) {
+                if (changed && boxes.is(changed)) changed.checked = true;
+                else boxes.first().prop("checked",true);
+                message = "Keep at least one identifying tag for " +
+                  (output === "influx" ? "InfluxDB" : "Array") + ". The type alone cannot identify a device.";
+              }
+            }
+            warning.text(message).toggle(!!message);
+          }
+          section.on("change", "input[data-info-output]", function () { enforceIdentity(this); });
+          enforceIdentity();
+          $("<hr>").appendTo(section);
           $toggleRow.empty().css(layout);
-          $("<strong>").text("Parameter").appendTo($toggleRow);
+          $("<strong>").text("Measurements").appendTo($toggleRow);
           for (const [name, attr] of [["InfluxDB","data-id"],["Array","data-array"]]) {
             const label = $("<label>").css({width:"auto",textAlign:"center",margin:0}).appendTo($toggleRow);
             const all = $("<input type='checkbox'>").css({width:"auto",margin:0})
@@ -331,6 +377,19 @@
         aliases[type][this.dataset.parameter] = name;
       });
       this.parameterAliases = aliases;
+      const deviceInfo = {};
+      $("#tfx-param-tabs-content [data-info-type]").each(function () {
+        const info = {influx:[], array:[], aliases:{}};
+        $(this).find("input[data-info-output]:checked").each(function () {
+          info[this.dataset.infoOutput].push(this.dataset.infoKey);
+        });
+        $(this).find("input[data-info-alias]").each(function () {
+          const value = this.value.trim();
+          if (value) info.aliases[this.dataset.infoAlias] = value;
+        });
+        deviceInfo[this.dataset.infoType] = info;
+      });
+      this.deviceInfo = deviceInfo;
       this.formatForInfluxDb = true;
       const arrays = {};
       $("#tfx-param-tabs-content input[data-array]:checked").each(function () {
@@ -517,6 +576,25 @@
     The node validates and groups all samples once before routing the selected fields.
     An empty output sends no message.</li>
   </ol>
+  <h3>Device Information</h3>
+  <p>Each device tab has separate InfluxDB and Array checkboxes for device information.
+  A non-empty alternative name changes the key on both outputs. It does not change the
+  value. Use distinct names for metadata and measurements. Leave names blank for these defaults.</p>
+  <ul>
+    <li><b>description</b> is an InfluxDB tag. The array uses deviceName.
+    Optimizer 1.0.1 becomes Panel 1.0.01 only in InfluxDB.</li>
+    <li><b>serialNumber</b> is an InfluxDB tag based on deviceId. SITE and STRING
+    have no InfluxDB serial number. The array keeps deviceId if present.</li>
+    <li><b>identifier</b> is an optional tag. By default only the array includes it.</li>
+    <li><b>type</b> is a string field in InfluxDB and itemType in the array.
+    Many devices share a type, so it cannot identify a device.</li>
+  </ul>
+  <p>Keep at least one identifying tag selected per device type and output.
+  The editor warns and restores the last tag if you clear it. Prefer stable, unique
+  IDs. An empty value or 0 cannot identify a device. If identifiers are missing or
+  ambiguous within a response, the affected output is withheld and the node warns.
+  Changing tags or their names can create new InfluxDB series. The node cannot
+  check identities against earlier requests or other sites.</p>
   <h3>Measurements</h3>
   <p>Choose parameters separately for SITE, INVERTER, STRING, OPTIMIZER,
   METER and BATTERY. Availability depends on the site and device.
@@ -536,14 +614,14 @@
   An end alone selects that day.</p>
   <h3>Output 1 — InfluxDB</h3>
   <p><code>msg.payload</code> contains newline-separated Line Protocol with nanosecond timestamps.
-  Set InfluxDB Measurement to your table name. Tags include description and an optional
-  serialNumber. The type field identifies the device class. Connect to a Line Protocol
+  Set InfluxDB Measurement to your table name. Default tags include description and an optional
+  serialNumber. The optional type field identifies the device class. Connect to a Line Protocol
   writer without an array converter. <code>msg.source</code> is Optimizers.
   <code>msg.debug</code> contains input and output counts and up to three sample lines.</p>
   <h3>Output 2 — Array</h3>
   <p>Since 0.8.1, <code>msg.payload</code> is an array with one object per device
   and timestamp. Each object has <code>measurement</code> (the configured table),
-  <code>fields</code> (selected values), <code>tags</code> (itemType, deviceName,
+  <code>fields</code> (selected values), <code>tags</code> (by default itemType, deviceName,
   deviceId and identifier when available) and <code>timestamp</code> in Unix milliseconds.</p>
   <pre>[{
   "measurement": "SolarEdgeOptimizer",
@@ -556,9 +634,7 @@
   in both columns. Both outputs use the same samples and alternative field names.
   Zero and single-line text are retained. Missing, blank, non-finite and multiline
   values and invalid timestamps are skipped. A record needs at least one valid field.</p>
-  <p>Output 1 maps itemType to type, deviceName to description and deviceId to
-  serialNumber. Optimizer 1.0.1 becomes Panel 1.0.01. SITE and STRING omit serialNumber.
-  The original identifier stays on output 2. A string such as "123" remains text.
+  <p>A string such as "123" remains text.
   Ensure that field types match your InfluxDB schema.</p>
   <p>Upgrading from 0.8.0: replace per-metric measurements loops with a loop over
   <code>msg.payload</code>. Read each value from <code>row.fields</code> and the

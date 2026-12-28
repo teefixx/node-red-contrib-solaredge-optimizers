@@ -1,3 +1,4 @@
+import { deviceMapper, DeviceInfoError } from "../services/device-info";
 import { NodeAPI, NodeMessage, NodeMessageInFlow } from "node-red";
 import { SolarEdgeCustomAnalysisScraperConfig } from "../models/types";
 import { InfluxDbUtils } from "../services/influxdb-utils.service";
@@ -154,9 +155,27 @@ module.exports = function (RED: NodeAPI) {
           });
           const db = project(false);
           const array = sameSelection ? db : project(true);
-          const lp = db.length ? InfluxDbUtils.toLineProtocol(db) : null;
+          // Never send a partial batch on an unsafe output. Keep the other port independent.
+          const warnings: string[] = [];
+          function checked<T>(make: () => T) {
+            try { return make(); }
+            catch (err) {
+              if (!(err instanceof DeviceInfoError)) throw err;
+              warnings.push(err.message);
+              node.warn(err.message);
+              return null;
+            }
+          }
+          const lp = db.length ? checked(() => InfluxDbUtils.toLineProtocol(db, config.deviceInfo)) : null;
+          const batch = array.length ? checked(() => array.map(deviceMapper(config.deviceInfo, "array"))) : null;
           const first = lp?.debug.output ? { ...msg, ...lp } : null;
-          const second = array.length ? { ...msg, payload: array } : null;
+          const second = batch ? { ...msg, payload: batch } : null;
+          if (warnings.length) {
+            if (first || second) send([first, second]);
+            node.status({ fill: "yellow", shape: "ring", text: warnings.join(" / ") });
+            done();
+            return;
+          }
           if (!first && !second) {
             node.status({ fill: "yellow", shape: "ring", text: "0 records " + lastQuery() });
             done();

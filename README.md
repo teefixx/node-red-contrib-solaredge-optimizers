@@ -25,9 +25,22 @@ Choose InfluxDB and Array independently for every parameter. Select both to shar
 [{"measurement":"SolarEdgeOptimizer","fields":{"power":0},"tags":{"itemType":"INVERTER","deviceName":"Inverter 1","deviceId":"ABC-12","identifier":"ABC"},"timestamp":1798342800000}]
 ```
 
-With matching selections (including Lifetime Energy), both outputs use the same rows. Field aliases apply to both. Output 1 converts milliseconds to nanoseconds, maps itemType to type and deviceName to description, and uses eligible device IDs as serialNumber. Output 2 retains the original device name and identifier. Both keep finite numbers, including zero, and nonblank single-line strings. Numeric strings remain strings. Use consistent field types in InfluxDB. Missing values, invalid timestamps, non-finite numbers and multiline strings are skipped. Rows without valid fields are omitted.
+With matching selections (including Lifetime Energy), both outputs use the same rows. Field aliases apply to both. By default, output 1 converts milliseconds to nanoseconds, maps itemType to type and deviceName to description, and uses eligible device IDs as serialNumber. Output 2 retains the original device name and identifier. Both keep finite numbers, including zero, and nonblank single-line strings. Numeric strings remain strings. Use consistent field types in InfluxDB. Missing values, invalid timestamps, non-finite numbers and multiline strings are skipped. Rows without valid fields are omitted.
 
 Empty outputs remain silent. InfluxDB wiring stays on port 1. When upgrading from raw mode in 0.7.x, move the existing wire to port 2 before deploying. Request errors go to Catch.
+
+## Device Information
+
+All six tabs offer separate InfluxDB and Array checkboxes and one shared alternative name per metadata key. Blank names preserve the original keys for each output.
+
+| Setting | InfluxDB default | Array default |
+| --- | --- | --- |
+| description | description (tag) | deviceName |
+| serialNumber | serialNumber (tag, except SITE and STRING) | deviceId |
+| type | type (string field) | itemType |
+| identifier | off | identifier |
+
+Keep at least one unique identifying tag per output and type. The editor warns when clearing the last one. Type alone is insufficient. Missing, zero or ambiguous device identities suppress the affected batch with a warning. The check is per response, so prefer stable device IDs across requests. Changing InfluxDB tags may create new series.
 
 ## Usage
 
@@ -42,7 +55,7 @@ The trade-off: this API uses a different metric-naming scheme than the diagram p
 Enter your SolarEdge username, password and site ID. Available options include the following.
 
 - **Measurement Interval**: Resolution of the returned time series - **5 minutes**, **15 minutes**, **1 hour** or **1 day**.
-- On output 1, msg.payload is a newline-separated Line Protocol string instead of the previous batch array. Each device and measurement time produces one line with a UTC Unix timestamp in nanoseconds. Use nanosecond precision and bypass any existing array converter. All six device types have optional output names beside the parameters. Leave a field blank for the original name (including output_power). Names must be unique within each device type. Custom names apply to both outputs. API requests always use native names. Tags are description and optional serialNumber (device ID only, never for SITE or STRING). The type is a string field. Optimizer 1.0.1 becomes Panel 1.0.01. msg.source is Optimizers and msg.debug contains input, output and sample. No valid values means no message.
+- On output 1, msg.payload is a newline-separated Line Protocol string instead of the previous batch array. Each device and measurement time produces one line with a UTC Unix timestamp in nanoseconds. Use nanosecond precision and bypass any existing array converter. All six device types have optional output names beside the parameters. Leave a field blank for the original name (including output_power). Names must be unique within each device type. Custom names apply to both outputs. API requests always use native names. Default tags are description and optional serialNumber (device ID only, never for SITE or STRING). The type is a string field. Optimizer 1.0.1 becomes Panel 1.0.01. msg.source is Optimizers and msg.debug contains input, output and sample. No valid values means no message.
 
 **Query range** selects 1–23 hours or 1–14 days. The default for new and existing flows without a selection is one hour, or one day for daily measurements. The window ends at the most recent UTC interval boundary. For example, at 12:02 UTC a one-hour query with five-minute measurements covers 11:00 up to 12:00 exclusive. The node status shows completion time in the Node-RED host time zone, including failed attempts. Explicit dates override the window. To fetch past data, e.g. to fill gaps after a database outage, set these optional properties on the incoming message:
 

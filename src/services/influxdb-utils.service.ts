@@ -1,3 +1,4 @@
+import { deviceMapper, DeviceInfo, DeviceInfoError } from "./device-info";
 import { InfluxDbEntry } from "../models/types";
 import { Measurements } from "./solaredge-custom-analysis-service/models/measurements";
 
@@ -9,7 +10,7 @@ export class InfluxDbUtils {
     return this.toLineProtocol(this.groupMeasurements(measurements, influxMeasurementName));
   }
 
-  static toLineProtocol(points: InfluxDbEntry[]) {
+  static toLineProtocol(points: InfluxDbEntry[], config?: DeviceInfo) {
     function escapeName(value: string, table = false): string {
       if (!value || /[\r\n]/.test(value) || (table && value.startsWith("#"))) {
         throw new Error("Invalid InfluxDB3 name or tag");
@@ -18,8 +19,10 @@ export class InfluxDbUtils {
     }
 
     const lines: string[] = [];
-    for (const point of points) {
-      const { itemType, deviceName, deviceId } = point.tags;
+    const map = deviceMapper(config, "influx");
+    const keys = new Set<string>();
+    for (const raw of points) {
+      const point = map(raw);
       const fields: string[] = [];
       for (const [key, value] of Object.entries(point.fields)) {
         const encoded = typeof value === "string"
@@ -28,19 +31,13 @@ export class InfluxDbUtils {
         fields.push(escapeName(key) + "=" + encoded);
       }
       if (!fields.length) continue;
-      fields.push('type="' + itemType + '"');
-
       let line = escapeName(point.measurement, true);
-      if (deviceName) {
-        const description = itemType === "OPTIMIZER"
-          ? deviceName.replace(/^Optimizer\s+/i, "Panel ")
-              .replace(/(\d+\.\d+\.)(\d)$/, (_, prefix, digit) => prefix + "0" + digit)
-          : deviceName;
-        line += ",description=" + escapeName(description);
+      for (const [key, value] of Object.entries(point.tags)) {
+        line += "," + escapeName(key) + "=" + escapeName(value);
       }
-      if (itemType !== "STRING" && itemType !== "SITE" && deviceId && String(deviceId) !== "0") {
-        line += ",serialNumber=" + escapeName(String(deviceId));
-      }
+      const identity = JSON.stringify([point.measurement, Object.entries(point.tags).sort(),point.timestamp]);
+      if (keys.has(identity)) throw new DeviceInfoError("Duplicate InfluxDB series and timestamp. Select another identifying tag.");
+      keys.add(identity);
       const ns = BigInt(point.timestamp) * 1000000n;
       lines.push(line + " " + fields.join(",") + " " + ns);
     }

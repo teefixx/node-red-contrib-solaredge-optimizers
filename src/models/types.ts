@@ -47,6 +47,7 @@ export interface SolarEdgeCustomAnalysisScraperConfig extends NodeDef {
   timeZoneSettings: "Local" | "UTC";
   collectLifetimeEnergy: boolean;
   queryHours?: string;
+  deviceInfo?: import("../services/device-info").DeviceInfo;
   arrayParameters?: Record<string, string[]>;
   arrayLifetimeEnergy?: boolean;
   parameterAliases?: Record<string, Record<string, string>>;
